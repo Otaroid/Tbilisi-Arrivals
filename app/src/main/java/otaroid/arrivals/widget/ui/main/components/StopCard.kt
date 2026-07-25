@@ -1,0 +1,113 @@
+package otaroid.arrivals.widget.ui.main.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import otaroid.arrivals.widget.domain.model.Arrival
+import otaroid.arrivals.widget.domain.model.ArrivalsState
+import otaroid.arrivals.widget.ui.format.waitLabel
+import otaroid.arrivals.widget.ui.theme.BoardColors
+import otaroid.arrivals.widget.ui.theme.BoardTextStyles
+
+/** Everything one card shows, so the card itself takes two parameters instead of seven. */
+data class StopCardUi(
+    val title: String,
+    val code: String?,
+    val subtitle: String,
+    val arrivals: ArrivalsState,
+    val isStarred: Boolean,
+)
+
+@Composable
+fun StopCard(card: StopCardUi, onToggleStar: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BoardColors.Panel)
+            .padding(12.dp),
+    ) {
+        CardHeader(card, onToggleStar)
+        HorizontalDivider(
+            color = BoardColors.GridLine,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+        ArrivalsSection(card.arrivals)
+    }
+}
+
+@Composable
+private fun CardHeader(card: StopCardUi, onToggleStar: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                card.title.uppercase(),
+                style = BoardTextStyles.StopName,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(card.metaLine(), style = BoardTextStyles.Caption)
+        }
+        StarToggle(card.isStarred, onToggleStar)
+    }
+}
+
+private fun StopCardUi.metaLine(): String =
+    if (code == null) subtitle else "STOP #$code • $subtitle"
+
+@Composable
+private fun StarToggle(isStarred: Boolean, onToggle: () -> Unit) {
+    Text(
+        if (isStarred) "★" else "☆",
+        style = BoardTextStyles.FavoriteGlyph,
+        color = if (isStarred) BoardColors.Amber else BoardColors.AmberDim,
+        modifier = Modifier.clickable(onClick = onToggle).padding(4.dp),
+    )
+}
+
+@Composable
+private fun ArrivalsSection(arrivals: ArrivalsState) {
+    when (arrivals) {
+        ArrivalsState.Loading -> InfoLine("LOADING…")
+        ArrivalsState.Unavailable -> InfoLine("NO DATA")
+        is ArrivalsState.Ready -> ArrivalLines(arrivals.arrivals)
+    }
+}
+
+@Composable
+private fun ArrivalLines(arrivals: List<Arrival>) {
+    if (arrivals.isEmpty()) {
+        InfoLine("NO ARRIVALS")
+        return
+    }
+    arrivals.forEach { ArrivalLine(it) }
+}
+
+@Composable
+private fun ArrivalLine(arrival: Arrival) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+        Text(arrival.routeName.padEnd(5), style = BoardTextStyles.ArrivalStrong)
+        Text(
+            arrival.headsign.uppercase(),
+            style = BoardTextStyles.Arrival,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(arrival.waitLabel(), style = BoardTextStyles.ArrivalStrong)
+    }
+}
+
+@Composable
+private fun InfoLine(text: String) {
+    Text(text, style = BoardTextStyles.Info)
+}

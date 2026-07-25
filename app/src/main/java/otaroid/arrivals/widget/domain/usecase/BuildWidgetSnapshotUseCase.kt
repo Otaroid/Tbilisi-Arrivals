@@ -1,0 +1,76 @@
+package otaroid.arrivals.widget.domain.usecase
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import otaroid.arrivals.widget.core.TimeProvider
+import otaroid.arrivals.widget.domain.distanceTo
+import otaroid.arrivals.widget.domain.model.ArrivalsState
+import otaroid.arrivals.widget.domain.model.Coordinates
+import otaroid.arrivals.widget.domain.model.FavoriteStop
+import otaroid.arrivals.widget.domain.model.StopBoard
+import otaroid.arrivals.widget.domain.model.WidgetSnapshot
+import otaroid.arrivals.widget.domain.repository.FavoritesRepository
+import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.StopsRepository
+
+/**
+ * Builds the single snapshot the widget renders: pick which favorites to show, fetch
+ * their arrivals, stamp the time. The widget itself never touches the network.
+ */
+class BuildWidgetSnapshotUseCase(
+    private val favoritesRepository: FavoritesRepository,
+    private val stopsRepository: StopsRepository,
+    private val locationRepository: LocationRepository,
+    private val loadArrivals: LoadArrivalsUseCase,
+    private val timeProvider: TimeProvider,
+) {
+    suspend operator fun invoke(): WidgetSnapshot {
+        val targets = selectTargets(favoritesRepository.favorites.first())
+        return WidgetSnapshot(updatedAt = timeProvider.nowMillis(), boards = boardsFor(targets))
+    }
+
+    /**
+     * With a usable fix and 2+ favorites, collapse to the closest one (distance shown);
+     * otherwise show every favorite with no distance.
+     */
+    private suspend fun selectTargets(favorites: List<FavoriteStop>): List<Target> {
+        val origin = locationRepository.currentCoordinates()
+        if (origin == null || favorites.size <= 1) return favorites.map(::Target)
+        return nearestTarget(favorites, origin)?.let(::listOf) ?: favorites.map(::Target)
+    }
+
+    private suspend fun nearestTarget(favorites: List<FavoriteStop>, origin: Coordinates): Target? {
+        val coordinatesById = stopsRepository.stops().getOrNull().orEmpty().associate {
+            it.id to it.coordinates
+        }
+        return favorites
+            .mapNotNull { favorite ->
+                coordinatesById[favorite.id]?.let { Target(favorite, origin.distanceTo(it)) }
+            }
+            .minByOrNull { it.distanceMeters ?: Double.MAX_VALUE }
+    }
+
+    private suspend fun boardsFor(targets: List<Target>): List<StopBoard> {
+        val arrivalsByStop = loadArrivals(targets.map { it.favorite.id }, MAX_ARRIVALS_PER_STOP)
+            .toList()
+            .associate { it.stopId to it.arrivals }
+        return targets.map { it.toBoard(arrivalsByStop[it.favorite.id] ?: ArrivalsState.Unavailable) }
+    }
+
+    private data class Target(
+        val favorite: FavoriteStop,
+        val distanceMeters: Double? = null,
+    )
+
+    private fun Target.toBoard(arrivals: ArrivalsState) = StopBoard(
+        stopId = favorite.id,
+        code = favorite.code,
+        name = favorite.name,
+        arrivals = arrivals,
+        distanceMeters = distanceMeters,
+    )
+
+    private companion object {
+        const val MAX_ARRIVALS_PER_STOP = 4
+    }
+}
