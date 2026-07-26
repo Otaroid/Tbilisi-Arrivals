@@ -34,8 +34,10 @@ class BuildWidgetSnapshotUseCase(
      * otherwise show every favorite with no distance.
      */
     private suspend fun selectTargets(favorites: List<FavoriteStop>): List<Target> {
-        val origin = locationRepository.currentCoordinates()
-        if (origin == null || favorites.size <= 1) return favorites.map(::Target)
+        // Nothing to choose between with one favorite, so this refresh — which runs every
+        // 15 minutes — skips asking for a fix at all.
+        if (favorites.size <= 1) return favorites.map(::Target)
+        val origin = locationRepository.currentCoordinates() ?: return favorites.map(::Target)
         return nearestTarget(favorites, origin)?.let(::listOf) ?: favorites.map(::Target)
     }
 
@@ -51,7 +53,10 @@ class BuildWidgetSnapshotUseCase(
     }
 
     private suspend fun boardsFor(targets: List<Target>): List<StopBoard> {
-        val arrivalsByStop = loadArrivals(targets.map { it.favorite.id }, MAX_ARRIVALS_PER_STOP)
+        val arrivalsByStop = loadArrivals(
+            targets = targets.map { it.favorite.toArrivalsTarget() },
+            maxPerStop = MAX_ARRIVALS_PER_STOP,
+        )
             .toList()
             .associate { it.stopId to it.arrivals }
         return targets.map { it.toBoard(arrivalsByStop[it.favorite.id] ?: ArrivalsState.Unavailable) }
@@ -65,7 +70,7 @@ class BuildWidgetSnapshotUseCase(
     private fun Target.toBoard(arrivals: ArrivalsState) = StopBoard(
         stopId = favorite.id,
         code = favorite.code,
-        name = favorite.name,
+        name = favorite.displayName,
         arrivals = arrivals,
         distanceMeters = distanceMeters,
     )

@@ -18,6 +18,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Graph.init(this)
+        // The nearby board cannot show anything before the stop list is loaded, and it is
+        // only asked for once the location prompt closes. Started here, the cache read (and
+        // any download) overlaps with the prompt instead of following it.
+        Graph.current.prewarmStops()
         enableEdgeToEdge()
         acknowledgeWidgetConfiguration()
         setContent {

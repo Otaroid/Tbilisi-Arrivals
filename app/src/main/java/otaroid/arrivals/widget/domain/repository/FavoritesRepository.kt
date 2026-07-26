@@ -8,4 +8,10 @@ interface FavoritesRepository {
 
     /** Stars [stop] if absent, unstars it if already present. */
     suspend fun toggle(stop: FavoriteStop)
+
+    /**
+     * Relabels the favorite with [stopId]; a null [customName] restores the official name.
+     * A stop that is no longer starred is left alone.
+     */
+    suspend fun rename(stopId: String, customName: String?)
 }

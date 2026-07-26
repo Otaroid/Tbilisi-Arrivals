@@ -10,17 +10,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.FavoriteStop
+import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.model.routeOptions
 import otaroid.arrivals.widget.domain.model.toFavorite
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
+import otaroid.arrivals.widget.domain.usecase.ArrivalsTarget
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.NearbyStops
+import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.StopArrivals
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.toArrivalsTarget
 
 private const val MAX_ARRIVALS_PER_STOP = 5
 private const val FALLBACK_ERROR = "NETWORK ERROR"
@@ -30,6 +40,8 @@ class MainViewModel(
     private val loadNearbyStops: LoadNearbyStopsUseCase,
     private val loadArrivals: LoadArrivalsUseCase,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
+    private val renameFavoriteUseCase: RenameFavoriteUseCase,
+    private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MainUiState())
@@ -38,6 +50,7 @@ class MainViewModel(
     private var nearbyJob: Job? = null
     private var nearbyArrivalsJob: Job? = null
     private var favoriteArrivalsJob: Job? = null
+    private var routesJob: Job? = null
 
     init {
         favoritesRepository.favorites
@@ -50,30 +63,44 @@ class MainViewModel(
             is MainAction.SelectTab -> _state.update { it.copy(tab = action.tab) }
             MainAction.Refresh -> refreshCurrentTab()
             MainAction.LocationPermissionResolved -> refreshNearby()
-            is MainAction.ToggleFavorite -> star(action.stop.toFavorite())
+            is MainAction.ToggleFavorite -> onStarTapped(action.stop)
             is MainAction.RemoveFavorite -> star(action.stop)
+            is MainAction.ToggleRoute -> _state.update { it.withRouteToggled(action.routeName) }
+            is MainAction.SetAllRoutes -> _state.update { it.withAllRoutes(action.keep) }
+            MainAction.ConfirmFavorite -> confirmFavorite()
+            MainAction.DismissRoutePicker -> dismissRoutePicker()
+            is MainAction.RenameFavorite -> _state.update { it.renaming(action.stop) }
+            is MainAction.EditFavoriteName -> _state.update { it.withRenameText(action.text) }
+            MainAction.ConfirmRename -> confirmRename()
+            MainAction.DismissRename -> _state.update { it.withoutRename() }
         }
     }
 
+    /** Only a deliberate refresh bypasses the arrivals cache; everything else may replay it. */
     private fun refreshCurrentTab() {
         when (_state.value.tab) {
-            BoardTab.NEARBY -> refreshNearby()
-            BoardTab.FAVORITES -> refreshFavoriteArrivals()
+            BoardTab.NEARBY -> refreshNearby(forceRefresh = true)
+            BoardTab.FAVORITES -> refreshFavoriteArrivals(forceRefresh = true)
         }
     }
 
-    private fun refreshNearby() {
+    private fun refreshNearby(forceRefresh: Boolean = false) {
         nearbyJob?.cancel()
         nearbyJob = viewModelScope.launch {
-            _state.update { it.copy(isLoadingNearby = true, errorMessage = null) }
-            loadNearbyStops().fold(::onNearbyLoaded, ::onNearbyFailed)
+            _state.update { it.refreshing(BoardTab.NEARBY).copy(errorMessage = null) }
+            loadNearbyStops().fold({ onNearbyLoaded(it, forceRefresh) }, ::onNearbyFailed)
         }
     }
 
-    private fun onNearbyLoaded(nearby: NearbyStops) {
+    private fun onNearbyLoaded(nearby: NearbyStops, forceRefresh: Boolean) {
         _state.update { it.withNearby(nearby) }
         nearbyArrivalsJob?.cancel()
-        nearbyArrivalsJob = collectArrivals(nearby.stops.map { it.stop.id })
+        nearbyArrivalsJob = collectArrivals(
+            tab = BoardTab.NEARBY,
+            targets = nearby.stops.map { ArrivalsTarget(it.stop.id) },
+            forceRefresh = forceRefresh,
+            onLoaded = MainUiState::withNearbyArrivals,
+        )
     }
 
     private fun onNearbyFailed(error: Throwable) {
@@ -85,19 +112,80 @@ class MainViewModel(
         refreshFavoriteArrivals()
     }
 
-    private fun refreshFavoriteArrivals() {
+    private fun refreshFavoriteArrivals(forceRefresh: Boolean = false) {
         favoriteArrivalsJob?.cancel()
-        favoriteArrivalsJob = collectArrivals(_state.value.favorites.map { it.stop.id })
+        _state.update { it.refreshing(BoardTab.FAVORITES) }
+        favoriteArrivalsJob = collectArrivals(
+            tab = BoardTab.FAVORITES,
+            targets = _state.value.favorites.map { it.stop.toArrivalsTarget() },
+            forceRefresh = forceRefresh,
+            onLoaded = MainUiState::withFavoriteArrivals,
+        )
     }
 
-    /** Streams boards into state one stop at a time, as each request lands. */
-    private fun collectArrivals(stopIds: List<String>): Job =
-        loadArrivals(stopIds, MAX_ARRIVALS_PER_STOP)
-            .onEach { loaded -> _state.update { it.withArrivals(loaded.stopId, loaded.arrivals) } }
-            .launchIn(viewModelScope)
+    /**
+     * Streams boards into state one stop at a time, as each request lands, then stamps the
+     * board's update time once the last one is in. A cancelled run leaves the stamp alone —
+     * the refresh that replaced it will set its own.
+     */
+    private fun collectArrivals(
+        tab: BoardTab,
+        targets: List<ArrivalsTarget>,
+        forceRefresh: Boolean,
+        onLoaded: MainUiState.(StopArrivals) -> MainUiState,
+    ): Job = loadArrivals(targets, MAX_ARRIVALS_PER_STOP, forceRefresh)
+        .onEach { loaded -> _state.update { it.onLoaded(loaded) } }
+        .onCompletion { cause ->
+            if (cause == null) {
+                _state.update { it.settled(tab, timeProvider.nowMillis()) }
+            }
+        }
+        .launchIn(viewModelScope)
+
+    /** Starring asks which buses to keep first; unstarring takes effect straight away. */
+    private fun onStarTapped(stop: Stop) {
+        if (stop.id in _state.value.favoriteIds) {
+            star(stop.toFavorite())
+            return
+        }
+        _state.update { it.pickingRoutesFor(stop) }
+        loadRoutesFor(stop.id)
+    }
+
+    /**
+     * The nearby board only holds the next few arrivals, so the picker asks for the stop's
+     * full, uncapped board to list every route calling there.
+     */
+    private fun loadRoutesFor(stopId: String) {
+        routesJob?.cancel()
+        routesJob = viewModelScope.launch {
+            val loaded = loadArrivals(listOf(ArrivalsTarget(stopId))).first()
+            val routes =
+                (loaded.arrivals as? ArrivalsState.Ready)?.arrivals?.routeOptions().orEmpty()
+            _state.update { it.withPickerRoutes(stopId, routes) }
+        }
+    }
+
+    private fun confirmFavorite() {
+        val picker = _state.value.routePicker ?: return
+        dismissRoutePicker()
+        star(picker.stop.toFavorite(picker.appliedFilter()))
+    }
+
+    private fun dismissRoutePicker() {
+        routesJob?.cancel()
+        _state.update { it.withoutRoutePicker() }
+    }
 
     private fun star(stop: FavoriteStop) {
         viewModelScope.launch { toggleFavoriteUseCase(stop) }
+    }
+
+    /** The favorites flow carries the new label back in, so nothing is written to state here. */
+    private fun confirmRename() {
+        val rename = _state.value.rename ?: return
+        _state.update { it.withoutRename() }
+        viewModelScope.launch { renameFavoriteUseCase(rename.stopId, rename.text) }
     }
 
     companion object {
@@ -109,6 +197,8 @@ class MainViewModel(
                     loadNearbyStops = container.loadNearbyStops,
                     loadArrivals = container.loadArrivals,
                     toggleFavoriteUseCase = container.toggleFavorite,
+                    renameFavoriteUseCase = container.renameFavorite,
+                    timeProvider = container.timeProvider,
                 )
             }
         }

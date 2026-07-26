@@ -3,42 +3,63 @@ package otaroid.arrivals.widget.domain.usecase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
+import otaroid.arrivals.widget.domain.model.FavoriteStop
+import otaroid.arrivals.widget.domain.model.forRoutes
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
+
+/** One stop to load, plus the routes worth showing for it (empty = every route). */
+data class ArrivalsTarget(
+    val stopId: String,
+    val routeFilter: Set<String> = emptySet(),
+)
 
 data class StopArrivals(
     val stopId: String,
     val arrivals: ArrivalsState,
 )
 
+fun FavoriteStop.toArrivalsTarget(): ArrivalsTarget = ArrivalsTarget(id, routeFilter)
+
 /**
  * Fans out one arrivals request per stop and streams each board as it lands, so a slow
- * stop never holds up the rest. Concurrency is capped to stay polite to the gateway.
+ * stop never holds up the rest. Every stop is asked for at once; the repository caps how
+ * many actually reach the gateway and serves the stops it already has.
  */
 class LoadArrivalsUseCase(
     private val arrivalsRepository: ArrivalsRepository,
 ) {
-    operator fun invoke(stopIds: List<String>, maxPerStop: Int = NO_LIMIT): Flow<StopArrivals> =
-        channelFlow {
-            val gate = Semaphore(MAX_PARALLEL_REQUESTS)
-            stopIds.forEach { stopId ->
-                launch { gate.withPermit { send(load(stopId, maxPerStop)) } }
-            }
+    operator fun invoke(
+        targets: List<ArrivalsTarget>,
+        maxPerStop: Int = NO_LIMIT,
+        forceRefresh: Boolean = false,
+    ): Flow<StopArrivals> = channelFlow {
+        targets.forEach { target ->
+            launch { send(load(target, maxPerStop, forceRefresh)) }
         }
+    }
 
-    private suspend fun load(stopId: String, maxPerStop: Int): StopArrivals =
-        StopArrivals(stopId, arrivalsRepository.arrivals(stopId).toArrivalsState(maxPerStop))
+    private suspend fun load(
+        target: ArrivalsTarget,
+        maxPerStop: Int,
+        forceRefresh: Boolean,
+    ): StopArrivals = StopArrivals(
+        stopId = target.stopId,
+        arrivals = arrivalsRepository.arrivals(target.stopId, forceRefresh)
+            .toArrivalsState(target.routeFilter, maxPerStop),
+    )
 
-    private fun Result<List<Arrival>>.toArrivalsState(maxPerStop: Int): ArrivalsState = fold(
-        onSuccess = { ArrivalsState.Ready(it.take(maxPerStop)) },
+    /** Filtering comes before the cap, so a filtered board still fills up. */
+    private fun Result<List<Arrival>>.toArrivalsState(
+        routeFilter: Set<String>,
+        maxPerStop: Int,
+    ): ArrivalsState = fold(
+        onSuccess = { ArrivalsState.Ready(it.forRoutes(routeFilter).take(maxPerStop)) },
         onFailure = { ArrivalsState.Unavailable },
     )
 
     companion object {
         const val NO_LIMIT = Int.MAX_VALUE
-        private const val MAX_PARALLEL_REQUESTS = 6
     }
 }

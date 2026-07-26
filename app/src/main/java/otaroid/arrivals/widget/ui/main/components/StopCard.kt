@@ -28,15 +28,19 @@ data class StopCardUi(
     val isStarred: Boolean,
 )
 
+/**
+ * [onRename] is only wired up on the favorites board — a stop has to be starred before it
+ * can carry the rider's own name, so nearby cards show no pencil.
+ */
 @Composable
-fun StopCard(card: StopCardUi, onToggleStar: () -> Unit) {
+fun StopCard(card: StopCardUi, onToggleStar: () -> Unit, onRename: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(BoardColors.Panel)
             .padding(12.dp),
     ) {
-        CardHeader(card, onToggleStar)
+        CardHeader(card, onToggleStar, onRename)
         HorizontalDivider(
             color = BoardColors.GridLine,
             modifier = Modifier.padding(vertical = 6.dp),
@@ -46,7 +50,7 @@ fun StopCard(card: StopCardUi, onToggleStar: () -> Unit) {
 }
 
 @Composable
-private fun CardHeader(card: StopCardUi, onToggleStar: () -> Unit) {
+private fun CardHeader(card: StopCardUi, onToggleStar: () -> Unit, onRename: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -55,8 +59,14 @@ private fun CardHeader(card: StopCardUi, onToggleStar: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(card.metaLine(), style = BoardTextStyles.Caption)
+            Text(
+                card.metaLine(),
+                style = BoardTextStyles.Caption,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        onRename?.let { RenameButton(it) }
         StarToggle(card.isStarred, onToggleStar)
     }
 }
@@ -71,6 +81,16 @@ private fun StarToggle(isStarred: Boolean, onToggle: () -> Unit) {
         style = BoardTextStyles.FavoriteGlyph,
         color = if (isStarred) BoardColors.Amber else BoardColors.AmberDim,
         modifier = Modifier.clickable(onClick = onToggle).padding(4.dp),
+    )
+}
+
+@Composable
+private fun RenameButton(onRename: () -> Unit) {
+    Text(
+        "✎",
+        style = BoardTextStyles.FavoriteGlyph,
+        color = BoardColors.AmberDim,
+        modifier = Modifier.clickable(onClick = onRename).padding(4.dp),
     )
 }
 

@@ -28,6 +28,17 @@ class DefaultFavoritesRepository(context: Context) : FavoritesRepository {
         preferences.edit { it.write(it.toggled(stop.toEntity())) }
     }
 
+    override suspend fun rename(stopId: String, customName: String?) {
+        preferences.edit { it.write(it.renamed(stopId, customName)) }
+    }
+
+    private fun MutablePreferences.renamed(
+        stopId: String,
+        customName: String?,
+    ): List<FavoriteStopEntity> = read(this[FAVORITES_KEY]).map {
+        if (it.id == stopId) it.copy(customName = customName) else it
+    }
+
     private fun MutablePreferences.toggled(stop: FavoriteStopEntity): List<FavoriteStopEntity> {
         val current = read(this[FAVORITES_KEY])
         val alreadyStarred = current.any { it.id == stop.id }

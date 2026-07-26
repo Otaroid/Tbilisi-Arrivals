@@ -3,14 +3,12 @@ package otaroid.arrivals.widget.ui.main.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,8 +22,6 @@ import otaroid.arrivals.widget.ui.main.NearbyStopUi
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.theme.BoardTextStyles
 
-private val ListPadding = PaddingValues(16.dp)
-
 @Composable
 fun NearbyBoard(
     state: MainUiState,
@@ -37,10 +33,12 @@ fun NearbyBoard(
             FallbackLocationBanner(onRequestLocation)
         }
         state.errorMessage?.let { ErrorLine(it) }
-        if (state.isLoadingNearby) {
-            LoadingBar()
+        BoardPullToRefresh(
+            isRefreshing = state.nearbyStatus.isRefreshing,
+            onRefresh = { onAction(MainAction.Refresh) },
+        ) {
+            NearbyList(state, onAction)
         }
-        NearbyList(state, onAction)
     }
 }
 
@@ -49,7 +47,7 @@ private fun NearbyList(state: MainUiState, onAction: (MainAction) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = ListPadding,
+        contentPadding = boardListPadding(),
     ) {
         items(state.nearby, key = { it.stop.id }) { item ->
             StopCard(
@@ -95,11 +93,3 @@ private fun ErrorLine(message: String) {
     )
 }
 
-@Composable
-private fun LoadingBar() {
-    LinearProgressIndicator(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        color = BoardColors.Amber,
-        trackColor = BoardColors.Panel,
-    )
-}

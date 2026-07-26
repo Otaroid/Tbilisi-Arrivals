@@ -1,8 +1,13 @@
 package otaroid.arrivals.widget.ui.main
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +19,8 @@ import otaroid.arrivals.widget.ui.main.components.BoardTabs
 import otaroid.arrivals.widget.ui.main.components.BoardTopBar
 import otaroid.arrivals.widget.ui.main.components.FavoritesBoard
 import otaroid.arrivals.widget.ui.main.components.NearbyBoard
+import otaroid.arrivals.widget.ui.main.components.RenameStopDialog
+import otaroid.arrivals.widget.ui.main.components.RoutePickerDialog
 import otaroid.arrivals.widget.ui.permission.rememberLocationPermissionRequest
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
@@ -42,9 +49,24 @@ fun MainScreen(
 ) {
     Scaffold(
         containerColor = BoardColors.Black,
-        topBar = { BoardTopBar(onRefresh = { onAction(MainAction.Refresh) }) },
+        // Each board list carries the bottom inset in its content padding so arrivals scroll
+        // under the navigation bar instead of stopping above it.
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            BoardTopBar(
+                status = state.status,
+                onRefresh = { onAction(MainAction.Refresh) },
+            )
+        },
     ) { insets ->
-        Column(modifier = Modifier.padding(insets).fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .padding(insets)
+                // Consumed once here, so cutouts in landscape keep the tabs, banners and
+                // cards clear without every board repeating it.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .fillMaxSize()
+        ) {
             BoardTabs(
                 selected = state.tab,
                 favoriteCount = state.favorites.size,
@@ -53,6 +75,8 @@ fun MainScreen(
             SelectedBoard(state, onAction, onRequestLocation)
         }
     }
+    state.routePicker?.let { RoutePickerDialog(it, onAction) }
+    state.rename?.let { RenameStopDialog(it, onAction) }
 }
 
 @Composable
@@ -63,6 +87,6 @@ private fun SelectedBoard(
 ) {
     when (state.tab) {
         BoardTab.NEARBY -> NearbyBoard(state, onAction, onRequestLocation)
-        BoardTab.FAVORITES -> FavoritesBoard(state.favorites, onAction)
+        BoardTab.FAVORITES -> FavoritesBoard(state.favorites, state.favoritesStatus, onAction)
     }
 }
