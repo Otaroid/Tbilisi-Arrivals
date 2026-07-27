@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.domain.model.RouteOption
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.RoutePickerUi
+import otaroid.arrivals.widget.ui.preview.BoardDialogPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleRoutePicker
+import otaroid.arrivals.widget.ui.preview.SampleStop
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
@@ -141,3 +145,28 @@ private fun RouteRow(route: RouteOption, isKept: Boolean, onToggle: () -> Unit) 
 /** A stop served both ways lists both headsigns, so neither direction is a guess. */
 private fun RouteOption.destinationLine(): String =
     destinations.takeIf { it.isNotEmpty() }?.joinToString(" / ") { it.uppercase() } ?: "—"
+
+@BoardDialogPreview
+@Composable
+private fun RoutePickerDialogPreview() {
+    PreviewBoard { RoutePickerDialog(SampleRoutePicker, onAction = {}) }
+}
+
+/** The routes are still on their way in, so there is nothing to apply yet. */
+@BoardDialogPreview
+@Composable
+private fun LoadingRoutePickerDialogPreview() {
+    PreviewBoard { RoutePickerDialog(RoutePickerUi(SampleStop), onAction = {}) }
+}
+
+/** No route list came back: the stop can still be starred, just not filtered. */
+@BoardDialogPreview
+@Composable
+private fun UnfilterableRoutePickerDialogPreview() {
+    PreviewBoard {
+        RoutePickerDialog(
+            picker = SampleRoutePicker.copy(routes = emptyList(), selected = emptySet()),
+            onAction = {},
+        )
+    }
+}

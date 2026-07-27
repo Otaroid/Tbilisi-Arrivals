@@ -1,0 +1,152 @@
+package otaroid.arrivals.widget.ui.preview
+
+import otaroid.arrivals.widget.domain.model.Arrival
+import otaroid.arrivals.widget.domain.model.ArrivalsState
+import otaroid.arrivals.widget.domain.model.Coordinates
+import otaroid.arrivals.widget.domain.model.FavoriteStop
+import otaroid.arrivals.widget.domain.model.RouteOption
+import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.model.StopBoard
+import otaroid.arrivals.widget.domain.model.WidgetSnapshot
+import otaroid.arrivals.widget.domain.model.routeOptions
+import otaroid.arrivals.widget.ui.main.BoardStatus
+import otaroid.arrivals.widget.ui.main.BoardTab
+import otaroid.arrivals.widget.ui.main.FavoriteStopUi
+import otaroid.arrivals.widget.ui.main.MainUiState
+import otaroid.arrivals.widget.ui.main.NearbyStopUi
+import otaroid.arrivals.widget.ui.main.RenameStopUi
+import otaroid.arrivals.widget.ui.main.RoutePickerUi
+
+/**
+ * Board data for `@Preview`: real Tbilisi stops and routes, so a preview reads the way the
+ * app does, and fixed, so it renders the same every time — a preview that moved on its own
+ * would be no use for spotting when the board moved.
+ *
+ * Between them the samples take every branch a board has: a stop with no code, an arrival
+ * with no known time, a stop whose fetch failed, one still loading, and an empty list.
+ */
+
+/** The one "as of" time behind every `UPD HH:MM` in a preview. */
+internal const val SampleUpdatedAt = 1_772_000_000_000L
+
+internal val SampleArrivals = listOf(
+    Arrival(routeName = "37", headsign = "Vazisubani", isRealtime = true, waitMinutes = 0),
+    Arrival(routeName = "306", headsign = "Airport", isRealtime = true, waitMinutes = 4),
+    Arrival(routeName = "4", headsign = "Didi Dighomi", isRealtime = false, waitMinutes = 12),
+    // Neither realtime nor scheduled: the countdown cell reads `--`.
+    Arrival(routeName = "55", headsign = "Vake Park", isRealtime = false, waitMinutes = null),
+)
+
+internal val SampleStop = Stop(
+    id = "1:2201",
+    code = "2201",
+    name = "Rustaveli Metro",
+    coordinates = Coordinates(latitude = 41.6977, longitude = 44.7996),
+)
+
+private val LibertySquare = Stop(
+    id = "1:0104",
+    code = "104",
+    name = "Liberty Square",
+    coordinates = Coordinates(latitude = 41.6934, longitude = 44.8015),
+)
+
+/** No stop code: the meta line drops the `STOP #…` half rather than printing a blank one. */
+private val VakePark = Stop(
+    id = "1:1173",
+    code = null,
+    name = "Vake Park",
+    coordinates = Coordinates(latitude = 41.7093, longitude = 44.7527),
+)
+
+private val StationSquare = Stop(
+    id = "1:0912",
+    code = "912",
+    name = "Station Square",
+    coordinates = Coordinates(latitude = 41.7182, longitude = 44.7913),
+)
+
+internal val SampleNearbyStops = listOf(
+    NearbyStopUi(SampleStop, distanceMeters = 84.0, ArrivalsState.Ready(SampleArrivals)),
+    NearbyStopUi(LibertySquare, distanceMeters = 320.0, ArrivalsState.Ready(SampleArrivals.take(2))),
+    NearbyStopUi(VakePark, distanceMeters = 1240.0, ArrivalsState.Unavailable),
+    NearbyStopUi(StationSquare, distanceMeters = 1810.0, ArrivalsState.Loading),
+)
+
+internal val SampleFavorites = listOf(
+    // Renamed and filtered down to two routes — a favorite the rider has set up properly.
+    FavoriteStopUi(
+        FavoriteStop(
+            id = SampleStop.id,
+            code = SampleStop.code,
+            name = SampleStop.name,
+            routeFilter = setOf("37", "306"),
+            customName = "Work",
+        ),
+        ArrivalsState.Ready(SampleArrivals.take(2)),
+    ),
+    // Starred as it came, and nothing due: `ALL BUSES` over `NO ARRIVALS`.
+    FavoriteStopUi(
+        FavoriteStop(
+            id = LibertySquare.id,
+            code = LibertySquare.code,
+            name = LibertySquare.name,
+        ),
+        ArrivalsState.Ready(emptyList()),
+    ),
+)
+
+internal val SampleRouteOptions: List<RouteOption> = SampleArrivals.routeOptions()
+
+/** One route unchecked, so the header reads `SHOW BUSES (3/4)` rather than all-or-nothing. */
+internal val SampleRoutePicker = RoutePickerUi(
+    stop = SampleStop,
+    routes = SampleRouteOptions,
+    selected = setOf("4", "37", "306"),
+    isLoadingRoutes = false,
+)
+
+internal val SampleRename = RenameStopUi(
+    stopId = SampleStop.id,
+    officialName = SampleStop.name,
+    text = "Work",
+)
+
+internal val SampleNearbyBoardState = MainUiState(
+    tab = BoardTab.NEARBY,
+    nearby = SampleNearbyStops,
+    nearbyStatus = BoardStatus(updatedAt = SampleUpdatedAt),
+    favorites = SampleFavorites,
+    favoriteIds = SampleFavorites.mapTo(LinkedHashSet()) { it.stop.id },
+)
+
+internal val SampleFavoritesBoardState = SampleNearbyBoardState.copy(
+    tab = BoardTab.FAVORITES,
+    favoritesStatus = BoardStatus(updatedAt = SampleUpdatedAt),
+)
+
+/** What the widget renders: the favorites board, plus the nearest one with its distance. */
+internal val SampleWidgetSnapshot = WidgetSnapshot(
+    updatedAt = SampleUpdatedAt,
+    boards = listOf(
+        StopBoard(
+            stopId = SampleStop.id,
+            code = SampleStop.code,
+            name = "Work",
+            arrivals = ArrivalsState.Ready(SampleArrivals.take(3)),
+            distanceMeters = 84.0,
+        ),
+        StopBoard(
+            stopId = LibertySquare.id,
+            code = LibertySquare.code,
+            name = LibertySquare.name,
+            arrivals = ArrivalsState.Ready(emptyList()),
+        ),
+        StopBoard(
+            stopId = VakePark.id,
+            code = VakePark.code,
+            name = VakePark.name,
+            arrivals = ArrivalsState.Unavailable,
+        ),
+    ),
+)

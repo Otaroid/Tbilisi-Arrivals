@@ -12,10 +12,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.ui.format.waitLabel
+import otaroid.arrivals.widget.ui.preview.BoardPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleArrivals
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
@@ -130,4 +135,60 @@ private fun ArrivalLine(arrival: Arrival) {
 @Composable
 private fun InfoLine(text: String) {
     Text(text, style = ArrivalsTheme.styles.info)
+}
+
+/** Every state a card can be in, so the whole set is one preview instead of five. */
+internal class StopCardProvider : PreviewParameterProvider<StopCardUi> {
+    override val values = sequenceOf(
+        StopCardUi(
+            title = "Rustaveli Metro",
+            code = "2201",
+            subtitle = "84 M",
+            arrivals = ArrivalsState.Ready(SampleArrivals),
+            isStarred = false,
+        ),
+        StopCardUi(
+            title = "Work",
+            code = "2201",
+            subtitle = "BUSES 37, 306",
+            arrivals = ArrivalsState.Ready(SampleArrivals.take(2)),
+            isStarred = true,
+        ),
+        // No code, so the meta line is the distance alone.
+        StopCardUi(
+            title = "Vake Park",
+            code = null,
+            subtitle = "1.2 KM",
+            arrivals = ArrivalsState.Ready(emptyList()),
+            isStarred = false,
+        ),
+        // The fetch failed, which is not the same as the stop being quiet.
+        StopCardUi(
+            title = "Station Square",
+            code = "912",
+            subtitle = "1.8 KM",
+            arrivals = ArrivalsState.Unavailable,
+            isStarred = false,
+        ),
+        StopCardUi(
+            title = "Didube Terminal",
+            code = "417",
+            subtitle = "2.4 KM",
+            arrivals = ArrivalsState.Loading,
+            isStarred = false,
+        ),
+    )
+}
+
+@BoardPreview
+@Composable
+private fun StopCardPreview(@PreviewParameter(StopCardProvider::class) card: StopCardUi) {
+    PreviewBoard {
+        // Only the favorites board passes a rename, so here the pencil follows the star.
+        StopCard(
+            card = card,
+            onToggleStar = {},
+            onRename = if (card.isStarred) ({}) else null,
+        )
+    }
 }

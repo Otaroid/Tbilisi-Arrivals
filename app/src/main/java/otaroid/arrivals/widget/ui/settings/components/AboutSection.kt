@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.BuildConfig
+import otaroid.arrivals.widget.ui.preview.BoardPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** What this app is, where its arrivals come from, and which build is installed. */
@@ -28,4 +30,10 @@ fun AboutSection() {
             modifier = Modifier.padding(top = 6.dp),
         )
     }
+}
+
+@BoardPreview
+@Composable
+private fun AboutSectionPreview() {
+    PreviewBoard { AboutSection() }
 }

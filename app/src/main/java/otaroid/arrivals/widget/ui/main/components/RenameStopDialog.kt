@@ -21,6 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.RenameStopUi
+import otaroid.arrivals.widget.ui.preview.BoardDialogPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleRename
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
@@ -100,4 +103,18 @@ private fun NameField(rename: RenameStopUi, onAction: (MainAction) -> Unit) {
         ),
         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
     )
+}
+
+/** A label typed in: the caption shows what the board is about to read. */
+@BoardDialogPreview
+@Composable
+private fun RenameStopDialogPreview() {
+    PreviewBoard { RenameStopDialog(SampleRename, onAction = {}) }
+}
+
+/** An emptied field: the official name comes back, and the button says so. */
+@BoardDialogPreview
+@Composable
+private fun ClearingRenameStopDialogPreview() {
+    PreviewBoard { RenameStopDialog(SampleRename.copy(text = ""), onAction = {}) }
 }

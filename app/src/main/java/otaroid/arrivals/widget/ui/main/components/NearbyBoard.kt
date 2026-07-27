@@ -19,6 +19,9 @@ import otaroid.arrivals.widget.ui.format.formatDistance
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.MainUiState
 import otaroid.arrivals.widget.ui.main.NearbyStopUi
+import otaroid.arrivals.widget.ui.preview.BoardListPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleNearbyBoardState
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
@@ -91,5 +94,29 @@ private fun ErrorLine(message: String) {
         style = ArrivalsTheme.styles.error,
         modifier = Modifier.padding(16.dp),
     )
+}
+
+@BoardListPreview
+@Composable
+private fun NearbyBoardPreview() {
+    PreviewBoard {
+        NearbyBoard(SampleNearbyBoardState, onAction = {}, onRequestLocation = {})
+    }
+}
+
+/** The two lines that push the list down: no location fix, and a load that failed. */
+@BoardListPreview
+@Composable
+private fun NearbyBoardFallbackPreview() {
+    PreviewBoard {
+        NearbyBoard(
+            state = SampleNearbyBoardState.copy(
+                usingFallbackLocation = true,
+                errorMessage = "network error",
+            ),
+            onAction = {},
+            onRequestLocation = {},
+        )
+    }
 }
 

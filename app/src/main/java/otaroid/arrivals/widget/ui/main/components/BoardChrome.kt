@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.format.formatClock
 import otaroid.arrivals.widget.ui.main.BoardStatus
 import otaroid.arrivals.widget.ui.main.BoardTab
+import otaroid.arrivals.widget.ui.preview.BoardPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleUpdatedAt
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** How long one turn of the refresh glyph takes while a load is in flight. */
@@ -156,4 +160,39 @@ private fun BoardTabItem(label: String, isSelected: Boolean, onClick: () -> Unit
 @Composable
 fun LedLabel(text: String) {
     Text(text, style = ArrivalsTheme.styles.tab, maxLines = 1)
+}
+
+/**
+ * Settled over mid-refresh. The spin itself is an animation, so a static render shows the
+ * glyph at rest either way — run the preview interactive to see it turn.
+ */
+@BoardPreview
+@Composable
+private fun BoardTopBarPreview() {
+    PreviewBoard {
+        Column {
+            BoardTopBar(
+                status = BoardStatus(updatedAt = SampleUpdatedAt),
+                onRefresh = {},
+                onOpenSettings = {},
+            )
+            BoardTopBar(
+                status = BoardStatus(isRefreshing = true),
+                onRefresh = {},
+                onOpenSettings = {},
+            )
+        }
+    }
+}
+
+/** Both tabs selected in turn: the indicator is the only thing that should move. */
+@BoardPreview
+@Composable
+private fun BoardTabsPreview() {
+    PreviewBoard {
+        Column {
+            BoardTabs(selected = BoardTab.NEARBY, favoriteCount = 2, onSelect = {})
+            BoardTabs(selected = BoardTab.FAVORITES, favoriteCount = 2, onSelect = {})
+        }
+    }
 }

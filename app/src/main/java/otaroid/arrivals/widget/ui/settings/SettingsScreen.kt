@@ -28,6 +28,8 @@ import otaroid.arrivals.widget.ui.main.components.BoardBar
 import otaroid.arrivals.widget.ui.main.components.boardListPadding
 import otaroid.arrivals.widget.ui.settings.components.AboutSection
 import otaroid.arrivals.widget.ui.settings.components.SettingsOption
+import otaroid.arrivals.widget.ui.preview.BoardScreenPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
 import otaroid.arrivals.widget.ui.settings.components.SettingsSection
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.paletteIn
@@ -135,4 +137,30 @@ private fun BoardTheme.label(): String = when (this) {
     BoardTheme.ICE -> "ICE — COOL WHITE"
     BoardTheme.RED -> "RED — LED SIGN"
     BoardTheme.WALLPAPER -> "WALLPAPER — MATERIAL YOU"
+}
+
+@BoardScreenPreview
+@Composable
+private fun SettingsScreenPreview() {
+    PreviewBoard { SettingsScreen(state = SettingsUiState(), onAction = {}, onBack = {}) }
+}
+
+/**
+ * A rider on another board. The screen is wrapped in the same theme it has selected, so the
+ * checked row and the chrome around it should be the one colour — while the unchecked theme
+ * rows keep previewing their own palettes.
+ */
+@BoardScreenPreview
+@Composable
+private fun GreenSettingsScreenPreview() {
+    PreviewBoard(BoardTheme.GREEN) {
+        SettingsScreen(
+            state = SettingsUiState(
+                refreshInterval = RefreshInterval.HOURLY,
+                boardTheme = BoardTheme.GREEN,
+            ),
+            onAction = {},
+            onBack = {},
+        )
+    }
 }

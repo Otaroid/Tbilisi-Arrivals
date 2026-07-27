@@ -48,6 +48,8 @@ Tbilisi Arrivals (package `otaroid.arrivals.widget`) is a single-module Android 
 
 `BoardColors` keeps only what no theme changes — `Black`, `Panel`, `GridLine`, `Alert` — plus the amber pair `AmberPalette` is built from.
 
+**Previews:** `@Preview` functions live in the same file as the composable they preview (private, and private composables can only be reached that way), over the shared pieces in `ui/preview/`. Every one wraps its content in `PreviewBoard { }` — composables read colours and type from `ArrivalsTheme`, so an unwrapped preview renders in Material's defaults, not board type. Pick the annotation by shape, since each carries the sizing that shape needs: `@BoardPreview` (component, wrap height), `@BoardListPreview` (bounded — a `LazyColumn` given unbounded height collapses), `@BoardDialogPreview`, `@BoardScreenPreview` (system bars, so edge-to-edge padding is visible). Sample data is fixed and lives only in `PreviewSamples.kt`; add cases there rather than inlining a stop at a call site. `MainScreenThemePreview` and the specimens in `BoardSpecimens.kt` sweep `BoardThemeProvider`, which is what catches a composable holding an amber of its own. The widget previews at the bottom of `BoardContent.kt` use Glance's own experimental `androidx.glance.preview.Preview` — a different annotation and a different renderer.
+
 **Nullability convention:** in `StopBoard`/`Arrival` lists, `arrivals == null` means *the fetch failed* and is rendered distinctly ("NO DATA") from an empty list ("NO ARRIVALS"). Preserve this distinction when touching arrival plumbing.
 
 **Location:** `MainViewModel` uses FusedLocationProvider; on permission denial or failure it falls back to `TBILISI_CENTER` (Liberty Square) and sets `usingFallbackLocation`.

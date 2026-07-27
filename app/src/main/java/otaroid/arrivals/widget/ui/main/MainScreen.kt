@@ -13,8 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.ui.main.components.BoardTabs
 import otaroid.arrivals.widget.ui.main.components.BoardTopBar
 import otaroid.arrivals.widget.ui.main.components.FavoritesBoard
@@ -22,6 +24,12 @@ import otaroid.arrivals.widget.ui.main.components.NearbyBoard
 import otaroid.arrivals.widget.ui.main.components.RenameStopDialog
 import otaroid.arrivals.widget.ui.main.components.RoutePickerDialog
 import otaroid.arrivals.widget.ui.permission.rememberLocationPermissionRequest
+import otaroid.arrivals.widget.ui.preview.BoardScreenPreview
+import otaroid.arrivals.widget.ui.preview.BoardThemeProvider
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleFavoritesBoardState
+import otaroid.arrivals.widget.ui.preview.SampleNearbyBoardState
+import otaroid.arrivals.widget.ui.preview.SampleRoutePicker
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** Stateful entry point: owns the ViewModel and the permission prompt. */
@@ -98,5 +106,64 @@ private fun SelectedBoard(
     when (state.tab) {
         BoardTab.NEARBY -> NearbyBoard(state, onAction, onRequestLocation)
         BoardTab.FAVORITES -> FavoritesBoard(state.favorites, state.favoritesStatus, onAction)
+    }
+}
+
+@BoardScreenPreview
+@Composable
+private fun MainScreenNearbyPreview() {
+    PreviewBoard {
+        MainScreen(
+            state = SampleNearbyBoardState,
+            onAction = {},
+            onRequestLocation = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@BoardScreenPreview
+@Composable
+private fun MainScreenFavoritesPreview() {
+    PreviewBoard {
+        MainScreen(
+            state = SampleFavoritesBoardState,
+            onAction = {},
+            onRequestLocation = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+/** Starring a stop opens the picker over whichever board is showing. */
+@BoardScreenPreview
+@Composable
+private fun MainScreenRoutePickerPreview() {
+    PreviewBoard {
+        MainScreen(
+            state = SampleNearbyBoardState.copy(routePicker = SampleRoutePicker),
+            onAction = {},
+            onRequestLocation = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+/**
+ * The whole board in every colour the rider can pick. This is the preview that catches a
+ * composable holding an amber of its own instead of reading `ArrivalsTheme`.
+ */
+@BoardScreenPreview
+@Composable
+private fun MainScreenThemePreview(
+    @PreviewParameter(BoardThemeProvider::class) theme: BoardTheme,
+) {
+    PreviewBoard(theme) {
+        MainScreen(
+            state = SampleFavoritesBoardState,
+            onAction = {},
+            onRequestLocation = {},
+            onOpenSettings = {},
+        )
     }
 }

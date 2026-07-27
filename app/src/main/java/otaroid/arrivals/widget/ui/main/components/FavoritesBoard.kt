@@ -14,6 +14,10 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.main.BoardStatus
 import otaroid.arrivals.widget.ui.main.FavoriteStopUi
 import otaroid.arrivals.widget.ui.main.MainAction
+import otaroid.arrivals.widget.ui.preview.BoardListPreview
+import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleFavorites
+import otaroid.arrivals.widget.ui.preview.SampleUpdatedAt
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 @Composable
@@ -70,5 +74,39 @@ private fun EmptyFavorites(modifier: Modifier = Modifier) {
     ) {
         Text("NO FAVORITE STOPS YET", style = ArrivalsTheme.styles.stopName)
         Text("STAR STOPS IN THE NEARBY TAB", style = ArrivalsTheme.styles.info)
+    }
+}
+
+@BoardListPreview
+@Composable
+private fun FavoritesBoardPreview() {
+    PreviewBoard {
+        FavoritesBoard(
+            favorites = SampleFavorites,
+            status = BoardStatus(updatedAt = SampleUpdatedAt),
+            onAction = {},
+        )
+    }
+}
+
+/** Nothing starred yet — the placeholder that has to stay pullable. */
+@BoardListPreview
+@Composable
+private fun EmptyFavoritesBoardPreview() {
+    PreviewBoard {
+        FavoritesBoard(favorites = emptyList(), status = BoardStatus(), onAction = {})
+    }
+}
+
+/** Mid-reload: the pull indicator shows for refreshes the rider did not pull, too. */
+@BoardListPreview
+@Composable
+private fun RefreshingFavoritesBoardPreview() {
+    PreviewBoard {
+        FavoritesBoard(
+            favorites = SampleFavorites,
+            status = BoardStatus(isRefreshing = true, updatedAt = SampleUpdatedAt),
+            onAction = {},
+        )
     }
 }

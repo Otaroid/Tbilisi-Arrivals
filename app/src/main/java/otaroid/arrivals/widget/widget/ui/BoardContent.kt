@@ -3,6 +3,7 @@ package otaroid.arrivals.widget.widget.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
@@ -16,10 +17,14 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.preview.ExperimentalGlancePreviewApi
+import androidx.glance.preview.Preview
 import androidx.glance.text.Text
+import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.WidgetSnapshot
 import otaroid.arrivals.widget.ui.MainActivity
 import otaroid.arrivals.widget.ui.format.formatClock
+import otaroid.arrivals.widget.ui.preview.SampleWidgetSnapshot
 import otaroid.arrivals.widget.widget.RefreshAction
 
 /** The whole widget: a header rule, then either a placeholder or the arrival boards. */
@@ -103,3 +108,45 @@ private fun RefreshFooter(styles: WidgetBoardStyles) {
         Text("⟳ REFRESH", style = styles.caption)
     }
 }
+
+/**
+ * Widget previews run through Glance's own renderer, not the app's: the annotation below is
+ * `androidx.glance.preview.Preview`, and the sizes are widget cells rather than a phone.
+ * The API is experimental, so a Studio that cannot render these will still build them.
+ */
+private const val WIDGET_WIDTH_DP = 250
+private const val WIDGET_HEIGHT_DP = 220
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = WIDGET_WIDTH_DP, heightDp = WIDGET_HEIGHT_DP)
+@Composable
+private fun BoardContentPreview() {
+    BoardContent(SampleWidgetSnapshot, previewStyles(BoardTheme.AMBER))
+}
+
+/** Nothing starred yet: the whole widget is a prompt to open the app. */
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = WIDGET_WIDTH_DP, heightDp = 110)
+@Composable
+private fun EmptyBoardContentPreview() {
+    BoardContent(SampleWidgetSnapshot.copy(boards = emptyList()), previewStyles(BoardTheme.AMBER))
+}
+
+/** No snapshot published yet — the only frame the widget draws without one. */
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = WIDGET_WIDTH_DP, heightDp = 110)
+@Composable
+private fun LoadingBoardContentPreview() {
+    BoardContent(snapshot = null, styles = previewStyles(BoardTheme.AMBER))
+}
+
+/** The widget follows the same setting the app does. */
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = WIDGET_WIDTH_DP, heightDp = WIDGET_HEIGHT_DP)
+@Composable
+private fun GreenBoardContentPreview() {
+    BoardContent(SampleWidgetSnapshot, previewStyles(BoardTheme.GREEN))
+}
+
+@Composable
+private fun previewStyles(theme: BoardTheme) = widgetBoardStyles(theme, LocalContext.current)
