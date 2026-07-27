@@ -22,22 +22,30 @@ import otaroid.arrivals.widget.ui.main.components.NearbyBoard
 import otaroid.arrivals.widget.ui.main.components.RenameStopDialog
 import otaroid.arrivals.widget.ui.main.components.RoutePickerDialog
 import otaroid.arrivals.widget.ui.permission.rememberLocationPermissionRequest
-import otaroid.arrivals.widget.ui.theme.BoardColors
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** Stateful entry point: owns the ViewModel and the permission prompt. */
 @Composable
-fun MainRoute(viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
+fun MainRoute(
+    onOpenSettings: () -> Unit,
+    viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val requestLocation = rememberLocationPermissionRequest {
         viewModel.onAction(MainAction.LocationPermissionResolved)
     }
 
-    LaunchedEffect(Unit) { requestLocation() }
+    // Read before the effect runs, so it reflects the board as it was on arrival: coming
+    // back from settings finds it already loaded and leaves it — and the loaded board —
+    // alone. The ViewModel outlives this screen; a board loaded once stays loaded.
+    val needsFirstLoad = state.needsInitialNearbyLoad
+    LaunchedEffect(Unit) { if (needsFirstLoad) requestLocation() }
 
     MainScreen(
         state = state,
         onAction = viewModel::onAction,
         onRequestLocation = requestLocation,
+        onOpenSettings = onOpenSettings,
     )
 }
 
@@ -46,9 +54,10 @@ fun MainScreen(
     state: MainUiState,
     onAction: (MainAction) -> Unit,
     onRequestLocation: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Scaffold(
-        containerColor = BoardColors.Black,
+        containerColor = ArrivalsTheme.palette.background,
         // Each board list carries the bottom inset in its content padding so arrivals scroll
         // under the navigation bar instead of stopping above it.
         contentWindowInsets = WindowInsets(0),
@@ -56,6 +65,7 @@ fun MainScreen(
             BoardTopBar(
                 status = state.status,
                 onRefresh = { onAction(MainAction.Refresh) },
+                onOpenSettings = onOpenSettings,
             )
         },
     ) { insets ->

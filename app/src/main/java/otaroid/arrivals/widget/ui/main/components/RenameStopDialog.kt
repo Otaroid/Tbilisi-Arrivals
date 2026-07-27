@@ -21,8 +21,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.RenameStopUi
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
 
 /** Long stop names still fit on a board; a rider's own label should too. */
 private const val MAX_NAME_LENGTH = 24
@@ -36,7 +36,7 @@ fun RenameStopDialog(rename: RenameStopUi, onAction: (MainAction) -> Unit) {
     AlertDialog(
         onDismissRequest = { onAction(MainAction.DismissRename) },
         containerColor = BoardColors.Panel,
-        title = { Text("NAME THIS STOP", style = BoardTextStyles.StopName) },
+        title = { Text("NAME THIS STOP", style = ArrivalsTheme.styles.stopName) },
         text = { RenameBody(rename, onAction) },
         confirmButton = {
             TextButton(onClick = { onAction(MainAction.ConfirmRename) }) {
@@ -55,7 +55,7 @@ private fun RenameBody(rename: RenameStopUi, onAction: (MainAction) -> Unit) {
         NameField(rename, onAction)
         Text(
             rename.captionLine(),
-            style = BoardTextStyles.Caption,
+            style = ArrivalsTheme.styles.caption,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
@@ -80,11 +80,11 @@ private fun NameField(rename: RenameStopUi, onAction: (MainAction) -> Unit) {
         value = rename.text,
         onValueChange = { onAction(MainAction.EditFavoriteName(it.take(MAX_NAME_LENGTH))) },
         singleLine = true,
-        textStyle = BoardTextStyles.StopName,
+        textStyle = ArrivalsTheme.styles.stopName,
         placeholder = {
             Text(
                 rename.officialName.uppercase(),
-                style = BoardTextStyles.Info,
+                style = ArrivalsTheme.styles.info,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -92,11 +92,11 @@ private fun NameField(rename: RenameStopUi, onAction: (MainAction) -> Unit) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onAction(MainAction.ConfirmRename) }),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = BoardColors.Amber,
-            unfocusedTextColor = BoardColors.Amber,
-            cursorColor = BoardColors.Amber,
-            focusedBorderColor = BoardColors.Amber,
-            unfocusedBorderColor = BoardColors.AmberDim,
+            focusedTextColor = ArrivalsTheme.palette.text,
+            unfocusedTextColor = ArrivalsTheme.palette.text,
+            cursorColor = ArrivalsTheme.palette.text,
+            focusedBorderColor = ArrivalsTheme.palette.text,
+            unfocusedBorderColor = ArrivalsTheme.palette.dim,
         ),
         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
     )

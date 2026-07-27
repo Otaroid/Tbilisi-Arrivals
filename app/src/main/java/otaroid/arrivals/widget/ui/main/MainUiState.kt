@@ -83,6 +83,14 @@ data class MainUiState(
         BoardTab.NEARBY -> nearbyStatus
         BoardTab.FAVORITES -> favoritesStatus
     }
+
+    /**
+     * Nothing on the nearby board, nothing on its way and nothing that already failed: the
+     * location prompt still has to run. False once the board has an answer of any kind, so
+     * re-entering the screen costs no reload and a failed load waits for a pull instead.
+     */
+    val needsInitialNearbyLoad: Boolean
+        get() = nearby.isEmpty() && !nearbyStatus.isRefreshing && errorMessage == null
 }
 
 internal fun MainUiState.refreshing(tab: BoardTab): MainUiState =

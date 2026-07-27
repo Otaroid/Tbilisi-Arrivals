@@ -1,6 +1,9 @@
 package otaroid.arrivals.widget.di
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import otaroid.arrivals.widget.core.SystemTimeProvider
 import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.data.local.StopsFileCache
@@ -10,11 +13,13 @@ import otaroid.arrivals.widget.data.remote.TtcApi
 import otaroid.arrivals.widget.data.remote.createTtcHttpClient
 import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
+import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.usecase.BuildWidgetSnapshotUseCase
@@ -23,6 +28,8 @@ import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
+import otaroid.arrivals.widget.domain.widget.WidgetUpdater
+import otaroid.arrivals.widget.widget.GlanceWidgetUpdater
 import otaroid.arrivals.widget.widget.WorkManagerWidgetRefreshScheduler
 
 /**
@@ -38,10 +45,19 @@ interface AppContainer {
      */
     fun prewarmStops()
 
+    /**
+     * Outlives any one screen or receiver callback. For work that has to finish after the
+     * caller is gone — a broadcast receiver reading a setting, say — not for anything a
+     * ViewModel scope could own.
+     */
+    val applicationScope: CoroutineScope
+
     val timeProvider: TimeProvider
     val favoritesRepository: FavoritesRepository
+    val settingsRepository: SettingsRepository
     val snapshotRepository: WidgetSnapshotRepository
     val widgetRefreshScheduler: WidgetRefreshScheduler
+    val widgetUpdater: WidgetUpdater
     val loadNearbyStops: LoadNearbyStopsUseCase
     val loadArrivals: LoadArrivalsUseCase
     val toggleFavorite: ToggleFavoriteUseCase
@@ -52,6 +68,9 @@ interface AppContainer {
 class DefaultAppContainer(context: Context) : AppContainer {
 
     private val api: TtcApi by lazy { KtorTtcApi(createTtcHttpClient()) }
+
+    override val applicationScope: CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val timeProvider: TimeProvider = SystemTimeProvider
 
@@ -69,6 +88,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
         DefaultFavoritesRepository(context)
     }
 
+    override val settingsRepository: SettingsRepository by lazy {
+        DefaultSettingsRepository(context)
+    }
+
     override val snapshotRepository: WidgetSnapshotRepository by lazy {
         DefaultWidgetSnapshotRepository(context)
     }
@@ -76,6 +99,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val widgetRefreshScheduler: WidgetRefreshScheduler by lazy {
         WorkManagerWidgetRefreshScheduler(context)
     }
+
+    override val widgetUpdater: WidgetUpdater by lazy { GlanceWidgetUpdater(context) }
 
     override val loadNearbyStops: LoadNearbyStopsUseCase by lazy {
         LoadNearbyStopsUseCase(locationRepository, stopsRepository)

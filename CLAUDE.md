@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Tbilisi Arrivals (package `otaroid.arrivals.widget`) is a single-module Android app for real-time Tbilisi bus arrivals. Its core feature is a BART-style home-screen **widget** (amber LED text on black) showing arrivals for favorited stops; the launcher activity exists mainly to discover nearby stops and star them. Data comes from the unofficial TTC transit gateway (see `data/Ttc.kt`).
+Tbilisi Arrivals (package `otaroid.arrivals.widget`) is a single-module Android app for real-time Tbilisi bus arrivals. Its core feature is a BART-style home-screen **widget** (LED text on black, amber by default) showing arrivals for favorited stops; the launcher activity exists mainly to discover nearby stops and star them. Data comes from the unofficial TTC transit gateway (see `data/Ttc.kt`).
 
 ## Commands
 
@@ -35,7 +35,18 @@ Tbilisi Arrivals (package `otaroid.arrivals.widget`) is a single-module Android 
 - `ui/` — `MainActivity` (Compose) + `MainViewModel` (MVI-style single `UiState` `StateFlow`, updated via `_state.update`). Per-stop arrival fetches fan out under a `Semaphore(6)`.
 - `widget/` — `ArrivalsWidget` (Glance) + `ArrivalsWidgetReceiver` + `WidgetRefreshWorker` (WorkManager).
 
-**Data flow (the key design):** the widget never fetches network data. `WidgetRefreshWorker` fetches arrivals for all favorites, writes a single `WidgetSnapshot` to DataStore via `SnapshotStore`, then calls `updateAll`. `ArrivalsWidget` only collects the snapshot `Flow` and renders it. The worker is scheduled periodically (15 min, `KEEP`) when the first widget is added, and `refreshNow` (one-shot, `REPLACE`) is triggered on widget update, manual refresh tap, and **any favorite toggle** in the app. Keep this direction: UI/worker → DataStore snapshot → widget.
+**Data flow (the key design):** the widget never fetches network data. `WidgetRefreshWorker` fetches arrivals for all favorites, writes a single `WidgetSnapshot` to DataStore via `SnapshotStore`, then calls `updateAll`. `ArrivalsWidget` only collects the snapshot `Flow` and renders it. The worker is scheduled periodically at the rider's `RefreshInterval` (15/30/60 min, `UPDATE`) when the first widget is added, and `refreshNow` (one-shot, `REPLACE`) is triggered on widget update, manual refresh tap, and **any favorite toggle** in the app. `updatePeriodMillis` is deliberately `0` in `arrivals_widget_info.xml` so the system's own 30-minute update cannot outvote that interval. Keep this direction: UI/worker → DataStore snapshot → widget.
+
+**Settings:** `SettingsRepository` stores an `AppSettings` (refresh interval + `BoardTheme`) as one JSON value in the same DataStore, so it must be `distinctUntilChanged` — favorite and snapshot writes re-emit on that store too. The stored JSON key for the theme is still `widgetTheme` (`@SerialName`), from when it only coloured the widget; keep it so choices already on disk survive.
+
+**Theming (both surfaces, no shared state):** one `BoardTheme` → one `BoardPalette` (`theme.paletteIn(context)`), applied twice. The context is not optional: `BoardTheme.WALLPAPER` is not a colour of its own but the device's Material You accents.
+- *App*: `AppRoot` collects the theme and wraps everything in `ArrivalsTheme(palette)`, which provides `BoardPalette` + `BoardStyles` as **static** composition locals. Every composable reads `ArrivalsTheme.palette` / `ArrivalsTheme.styles` — never `BoardColors.Amber` or a locally built `BoardStyles`, or it will not follow a theme change. `AppRoot` holds the board back until DataStore answers, so a non-amber rider gets no amber flash on cold start.
+- *Widget*: `ArrivalsWidget` builds `widgetBoardStyles(theme, context)` (Glance has its own text stack) from the same flow.
+- A theme change writes the setting, which recolours the app on its own, then calls `WidgetUpdater.updateAll()` for the widget — a redraw of the snapshot it already holds, **not** a network refresh. That runs on `applicationScope`, not `viewModelScope`: the rider's next move is usually to leave for the home screen, and a scope dying with the activity would take the redraw with it.
+
+**Wallpaper theme:** `WallpaperAccents` (in `BoardPalette.kt`) names the two system accents the board borrows — `system_accent1_200` lit, `system_accent1_600` dim, the tones Android itself puts on a dark surface. Android 12+ only: `BoardTheme.isAvailable` gates the settings row *and* the stored value on read (`AppSettingsEntity.toDomain`), so a backup restored onto an older phone reads as amber. The app resolves the accents to `Color`s; the widget passes the **resource ids** to Glance so the launcher resolves them at inflation and a new wallpaper recolours the widget without waiting for a refresh. That provider is `@RestrictTo` in Glance and is suppressed deliberately at the one call site — see the comment there before changing it.
+
+`BoardColors` keeps only what no theme changes — `Black`, `Panel`, `GridLine`, `Alert` — plus the amber pair `AmberPalette` is built from.
 
 **Nullability convention:** in `StopBoard`/`Arrival` lists, `arrivals == null` means *the fetch failed* and is rendered distinctly ("NO DATA") from an empty list ("NO ARRIVALS"). Preserve this distinction when touching arrival plumbing.
 
@@ -45,4 +56,4 @@ Tbilisi Arrivals (package `otaroid.arrivals.widget`) is a single-module Android 
 
 ## Visual convention
 
-Both app and widget use the same "transit board" palette: amber (`0xFFFFB300`) / dim amber (`0xFFFFB300` dimmed to `0xFF8F6A00`) monospace text on black, uppercased labels. Each surface defines these colors locally (`MainActivity.kt`, `ArrivalsWidget.kt`) — they are not shared constants.
+Both app and widget are the same "transit board": a lit colour for what matters, a dim one for everything the eye should skip, on black, uppercased labels throughout. Amber (`0xFFFFB300` / `0xFF8F6A00`) is the default; the rider can pick green, ice, red or the wallpaper's own accents in settings and both surfaces follow. The app uses the Doto dot-matrix face, the widget monospace — Glance cannot load custom fonts. Colours come from the palette (see **Theming** above), never from a literal at the call site.

@@ -33,6 +33,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // The about screen reports the installed version.
+        buildConfig = true
     }
 }
 

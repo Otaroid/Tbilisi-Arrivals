@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.ui.format.waitLabel
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
 
 /** Everything one card shows, so the card itself takes two parameters instead of seven. */
 data class StopCardUi(
@@ -55,13 +55,13 @@ private fun CardHeader(card: StopCardUi, onToggleStar: () -> Unit, onRename: (()
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 card.title.uppercase(),
-                style = BoardTextStyles.StopName,
+                style = ArrivalsTheme.styles.stopName,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 card.metaLine(),
-                style = BoardTextStyles.Caption,
+                style = ArrivalsTheme.styles.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -78,8 +78,8 @@ private fun StopCardUi.metaLine(): String =
 private fun StarToggle(isStarred: Boolean, onToggle: () -> Unit) {
     Text(
         if (isStarred) "★" else "☆",
-        style = BoardTextStyles.FavoriteGlyph,
-        color = if (isStarred) BoardColors.Amber else BoardColors.AmberDim,
+        style = ArrivalsTheme.styles.favoriteGlyph,
+        color = if (isStarred) ArrivalsTheme.palette.text else ArrivalsTheme.palette.dim,
         modifier = Modifier.clickable(onClick = onToggle).padding(4.dp),
     )
 }
@@ -88,8 +88,8 @@ private fun StarToggle(isStarred: Boolean, onToggle: () -> Unit) {
 private fun RenameButton(onRename: () -> Unit) {
     Text(
         "✎",
-        style = BoardTextStyles.FavoriteGlyph,
-        color = BoardColors.AmberDim,
+        style = ArrivalsTheme.styles.favoriteGlyph,
+        color = ArrivalsTheme.palette.dim,
         modifier = Modifier.clickable(onClick = onRename).padding(4.dp),
     )
 }
@@ -115,19 +115,19 @@ private fun ArrivalLines(arrivals: List<Arrival>) {
 @Composable
 private fun ArrivalLine(arrival: Arrival) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-        Text(arrival.routeName.padEnd(5), style = BoardTextStyles.ArrivalStrong)
+        Text(arrival.routeName.padEnd(5), style = ArrivalsTheme.styles.arrivalStrong)
         Text(
             arrival.headsign.uppercase(),
-            style = BoardTextStyles.Arrival,
+            style = ArrivalsTheme.styles.arrival,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(arrival.waitLabel(), style = BoardTextStyles.ArrivalStrong)
+        Text(arrival.waitLabel(), style = ArrivalsTheme.styles.arrivalStrong)
     }
 }
 
 @Composable
 private fun InfoLine(text: String) {
-    Text(text, style = BoardTextStyles.Info)
+    Text(text, style = ArrivalsTheme.styles.info)
 }

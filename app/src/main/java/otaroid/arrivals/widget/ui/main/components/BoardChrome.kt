@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -25,12 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.format.formatClock
 import otaroid.arrivals.widget.ui.main.BoardStatus
 import otaroid.arrivals.widget.ui.main.BoardTab
-import otaroid.arrivals.widget.ui.theme.BoardColors
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** How long one turn of the refresh glyph takes while a load is in flight. */
 private const val SPIN_MILLIS = 900
@@ -54,31 +55,51 @@ fun boardListPadding(): PaddingValues {
     )
 }
 
+/**
+ * The strip above a board. A plain Row, not a TopAppBar, so the status bar inset is on us.
+ * [startPadding] drops to the button inset on a screen whose bar opens with an icon.
+ */
 @Composable
-fun BoardTopBar(status: BoardStatus, onRefresh: () -> Unit) {
+fun BoardBar(
+    startPadding: Dp = 16.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // A plain Row, not a TopAppBar, so the status bar inset is on us.
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                 )
             )
-            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = startPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("TBILISI ARRIVALS", style = BoardTextStyles.Title)
+        content = content,
+    )
+}
+
+@Composable
+fun BoardTopBar(status: BoardStatus, onRefresh: () -> Unit, onOpenSettings: () -> Unit) {
+    BoardBar {
+        Text("TBILISI ARRIVALS", style = ArrivalsTheme.styles.title)
         Spacer(Modifier.weight(1f))
         UpdatedAtLabel(status.updatedAt)
         RefreshButton(status.isRefreshing, onRefresh)
+        SettingsButton(onOpenSettings)
+    }
+}
+
+@Composable
+private fun SettingsButton(onOpenSettings: () -> Unit) {
+    IconButton(onClick = onOpenSettings) {
+        Text("⚙", style = ArrivalsTheme.styles.glyph)
     }
 }
 
 /** Always on screen: a board that has never loaded reads `UPD --:--`, same as the widget. */
 @Composable
 private fun UpdatedAtLabel(updatedAt: Long?) {
-    Text("UPD ${updatedAt?.let(::formatClock) ?: "--:--"}", style = BoardTextStyles.Caption)
+    Text("UPD ${updatedAt?.let(::formatClock) ?: "--:--"}", style = ArrivalsTheme.styles.caption)
 }
 
 /**
@@ -90,7 +111,7 @@ private fun RefreshButton(isRefreshing: Boolean, onRefresh: () -> Unit) {
     IconButton(onClick = onRefresh, enabled = !isRefreshing) {
         Text(
             "⟳",
-            style = BoardTextStyles.Glyph,
+            style = ArrivalsTheme.styles.glyph,
             modifier = Modifier.spinWhile(isRefreshing),
         )
     }
@@ -117,8 +138,8 @@ fun BoardTabs(
 ) {
     PrimaryTabRow(
         selectedTabIndex = selected.ordinal,
-        containerColor = BoardColors.Black,
-        contentColor = BoardColors.Amber,
+        containerColor = ArrivalsTheme.palette.background,
+        contentColor = ArrivalsTheme.palette.text,
     ) {
         BoardTabItem("NEARBY", selected == BoardTab.NEARBY) { onSelect(BoardTab.NEARBY) }
         BoardTabItem("FAVORITES ($favoriteCount)", selected == BoardTab.FAVORITES) {
@@ -134,5 +155,5 @@ private fun BoardTabItem(label: String, isSelected: Boolean, onClick: () -> Unit
 
 @Composable
 fun LedLabel(text: String) {
-    Text(text, style = BoardTextStyles.Tab, maxLines = 1)
+    Text(text, style = ArrivalsTheme.styles.tab, maxLines = 1)
 }

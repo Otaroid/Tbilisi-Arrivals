@@ -21,6 +21,7 @@ import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.FavoriteStop
 import otaroid.arrivals.widget.domain.model.NearbyStop
+import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
@@ -173,7 +174,9 @@ class RefreshStatusTest {
     private class NoopRefreshScheduler : WidgetRefreshScheduler {
         override fun refreshNow() = Unit
 
-        override fun schedulePeriodic() = Unit
+        override fun schedulePeriodic(interval: RefreshInterval) = Unit
+
+        override suspend fun reschedulePeriodic(interval: RefreshInterval) = Unit
 
         override fun cancelPeriodic() = Unit
     }

@@ -7,8 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import otaroid.arrivals.widget.di.Graph
-import otaroid.arrivals.widget.ui.main.MainRoute
-import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /**
  * Launcher activity and the widget's `APPWIDGET_CONFIGURE` target. Nothing is configured
@@ -24,11 +22,9 @@ class MainActivity : ComponentActivity() {
         Graph.current.prewarmStops()
         enableEdgeToEdge()
         acknowledgeWidgetConfiguration()
-        setContent {
-            ArrivalsTheme {
-                MainRoute()
-            }
-        }
+        // AppRoot owns the theme: the board colour is a stored setting, so it has to be
+        // read before it can be applied.
+        setContent { AppRoot() }
     }
 
     /** Report success straight away when launched to configure a freshly placed widget. */

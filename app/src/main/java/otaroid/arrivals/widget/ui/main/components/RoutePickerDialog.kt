@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.domain.model.RouteOption
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.RoutePickerUi
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
 
 private val MaxRouteListHeight = 260.dp
 
@@ -36,7 +36,7 @@ fun RoutePickerDialog(picker: RoutePickerUi, onAction: (MainAction) -> Unit) {
         title = {
             Text(
                 picker.stop.name.uppercase(),
-                style = BoardTextStyles.StopName,
+                style = ArrivalsTheme.styles.stopName,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -59,8 +59,9 @@ fun RoutePickerDialog(picker: RoutePickerUi, onAction: (MainAction) -> Unit) {
 @Composable
 private fun PickerBody(picker: RoutePickerUi, onAction: (MainAction) -> Unit) {
     when {
-        picker.isLoadingRoutes -> Text("LOADING ROUTES…", style = BoardTextStyles.Info)
-        !picker.hasChoice -> Text("NO ROUTE DATA — SHOWS ALL BUSES", style = BoardTextStyles.Info)
+        picker.isLoadingRoutes -> Text("LOADING ROUTES…", style = ArrivalsTheme.styles.info)
+        !picker.hasChoice ->
+            Text("NO ROUTE DATA — SHOWS ALL BUSES", style = ArrivalsTheme.styles.info)
         else -> RouteChoices(picker, onAction)
     }
 }
@@ -90,14 +91,14 @@ private fun SelectionHeader(picker: RoutePickerUi, onAction: (MainAction) -> Uni
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             "SHOW BUSES (${picker.selected.size}/${picker.routes.size})",
-            style = BoardTextStyles.Caption,
+            style = ArrivalsTheme.styles.caption,
             modifier = Modifier.weight(1f),
         )
         val keepAll = picker.selected.size < picker.routes.size
         Text(
             if (keepAll) "ALL" else "NONE",
-            style = BoardTextStyles.Caption,
-            color = BoardColors.Amber,
+            style = ArrivalsTheme.styles.caption,
+            color = ArrivalsTheme.palette.text,
             modifier = Modifier
                 .clickable { onAction(MainAction.SetAllRoutes(keepAll)) }
                 .padding(4.dp),
@@ -108,7 +109,7 @@ private fun SelectionHeader(picker: RoutePickerUi, onAction: (MainAction) -> Uni
 /** `[X] 306  VAZISUBANI` — the destination is what tells two directions apart. */
 @Composable
 private fun RouteRow(route: RouteOption, isKept: Boolean, onToggle: () -> Unit) {
-    val color = if (isKept) BoardColors.Amber else BoardColors.AmberDim
+    val color = if (isKept) ArrivalsTheme.palette.text else ArrivalsTheme.palette.dim
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -118,17 +119,17 @@ private fun RouteRow(route: RouteOption, isKept: Boolean, onToggle: () -> Unit) 
     ) {
         Text(
             if (isKept) "[X] " else "[ ] ",
-            style = BoardTextStyles.ArrivalStrong,
+            style = ArrivalsTheme.styles.arrivalStrong,
             color = color,
         )
         Text(
             route.routeName.padEnd(5),
-            style = BoardTextStyles.ArrivalStrong,
+            style = ArrivalsTheme.styles.arrivalStrong,
             color = color,
         )
         Text(
             route.destinationLine(),
-            style = BoardTextStyles.Arrival,
+            style = ArrivalsTheme.styles.arrival,
             color = color,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

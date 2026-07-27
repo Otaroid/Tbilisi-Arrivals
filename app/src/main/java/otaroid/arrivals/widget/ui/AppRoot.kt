@@ -1,0 +1,72 @@
+package otaroid.arrivals.widget.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.model.BoardTheme
+import otaroid.arrivals.widget.ui.main.MainRoute
+import otaroid.arrivals.widget.ui.settings.SettingsRoute
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
+import otaroid.arrivals.widget.ui.theme.BoardColors
+import otaroid.arrivals.widget.ui.theme.paletteIn
+
+private enum class AppScreen { BOARD, SETTINGS }
+
+/**
+ * Owns the one piece of state above both screens: the board colour. Read here rather than
+ * in a screen's ViewModel so a change lands on the app and the widget at once — the theme
+ * is one setting, not a property of whichever screen happens to be up.
+ */
+@Composable
+fun AppRoot() {
+    val themes = remember { Graph.current.settingsRepository.settings.map { it.boardTheme } }
+    // Null until DataStore answers. The board waits out that first read instead of being
+    // drawn in the default palette and recoloured a frame later: a rider who picked green
+    // would see an amber flash on every cold start, and the board is black underneath.
+    val theme: BoardTheme? by themes.collectAsStateWithLifecycle(initialValue = null)
+    // The wallpaper theme is read off the device, so the palette is not the theme alone.
+    // A new wallpaper is a configuration change and recreates the activity, which lands here.
+    val context = LocalContext.current
+    val palette = remember(theme, context) { (theme ?: BoardTheme.Default).paletteIn(context) }
+
+    ArrivalsTheme(palette = palette) {
+        Box(Modifier.fillMaxSize().background(BoardColors.Black)) {
+            if (theme != null) Navigation()
+        }
+    }
+}
+
+/**
+ * Two screens and one way between them, so a navigation library would be all overhead.
+ * The state holder keeps each screen's scroll position and prompts across the trip, the
+ * way a back stack entry would.
+ */
+@Composable
+private fun Navigation() {
+    var screen by rememberSaveable { mutableStateOf(AppScreen.BOARD) }
+    val screenState = rememberSaveableStateHolder()
+
+    when (screen) {
+        AppScreen.BOARD -> screenState.SaveableStateProvider(AppScreen.BOARD.name) {
+            MainRoute(onOpenSettings = { screen = AppScreen.SETTINGS })
+        }
+
+        AppScreen.SETTINGS -> screenState.SaveableStateProvider(AppScreen.SETTINGS.name) {
+            BackHandler { screen = AppScreen.BOARD }
+            SettingsRoute(onBack = { screen = AppScreen.BOARD })
+        }
+    }
+}

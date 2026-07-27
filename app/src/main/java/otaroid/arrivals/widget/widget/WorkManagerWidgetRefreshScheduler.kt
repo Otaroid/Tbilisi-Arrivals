@@ -1,6 +1,7 @@
 package otaroid.arrivals.widget.widget
 
 import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -9,11 +10,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 
 private const val PERIODIC_WORK = "arrivals-widget-refresh"
 private const val ONESHOT_WORK = "arrivals-widget-refresh-now"
-private const val REFRESH_INTERVAL_MINUTES = 15L
 
 private val networkConstraints = Constraints.Builder()
     .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -34,18 +35,28 @@ class WorkManagerWidgetRefreshScheduler(private val context: Context) : WidgetRe
         )
     }
 
-    override fun schedulePeriodic() {
+    override fun schedulePeriodic(interval: RefreshInterval) {
         workManager.enqueueUniquePeriodicWork(
             PERIODIC_WORK,
-            ExistingPeriodicWorkPolicy.KEEP,
+            // UPDATE rather than KEEP: an interval the rider just changed has to replace the
+            // period the existing schedule was enqueued with.
+            ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<WidgetRefreshWorker>(
-                REFRESH_INTERVAL_MINUTES,
+                interval.minutes,
                 TimeUnit.MINUTES,
             ).setConstraints(networkConstraints).build(),
         )
     }
 
+    override suspend fun reschedulePeriodic(interval: RefreshInterval) {
+        if (!hasPlacedWidgets()) return
+        schedulePeriodic(interval)
+    }
+
     override fun cancelPeriodic() {
         workManager.cancelUniqueWork(PERIODIC_WORK)
     }
+
+    private suspend fun hasPlacedWidgets(): Boolean =
+        GlanceAppWidgetManager(context).getGlanceIds(ArrivalsWidget::class.java).isNotEmpty()
 }

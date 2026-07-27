@@ -9,6 +9,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 
 /**
@@ -39,7 +40,7 @@ fun BoardPullToRefresh(
                 isRefreshing = isRefreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
                 containerColor = BoardColors.Panel,
-                color = BoardColors.Amber,
+                color = ArrivalsTheme.palette.text,
             )
         },
         content = content,

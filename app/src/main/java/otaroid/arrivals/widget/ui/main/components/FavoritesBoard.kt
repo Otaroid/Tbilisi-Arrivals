@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import otaroid.arrivals.widget.ui.main.BoardStatus
 import otaroid.arrivals.widget.ui.main.FavoriteStopUi
 import otaroid.arrivals.widget.ui.main.MainAction
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 @Composable
 fun FavoritesBoard(
@@ -68,7 +68,7 @@ private fun EmptyFavorites(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("NO FAVORITE STOPS YET", style = BoardTextStyles.StopName)
-        Text("STAR STOPS IN THE NEARBY TAB", style = BoardTextStyles.Info)
+        Text("NO FAVORITE STOPS YET", style = ArrivalsTheme.styles.stopName)
+        Text("STAR STOPS IN THE NEARBY TAB", style = ArrivalsTheme.styles.info)
     }
 }

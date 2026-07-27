@@ -15,54 +15,54 @@ import otaroid.arrivals.widget.ui.format.formatDistance
 import otaroid.arrivals.widget.ui.format.waitLabel
 
 /** One stop: its header row, then either its arrivals or why there are none. */
-internal fun LazyListScope.stopBoardItems(board: StopBoard) {
-    item { StopHeader(board) }
+internal fun LazyListScope.stopBoardItems(board: StopBoard, styles: WidgetBoardStyles) {
+    item { StopHeader(board, styles) }
     when (val arrivals = board.arrivals) {
-        ArrivalsState.Loading -> item { InfoRow("LOADING…") }
-        ArrivalsState.Unavailable -> item { InfoRow("NO DATA") }
-        is ArrivalsState.Ready -> arrivalItems(arrivals.arrivals)
+        ArrivalsState.Loading -> item { InfoRow("LOADING…", styles) }
+        ArrivalsState.Unavailable -> item { InfoRow("NO DATA", styles) }
+        is ArrivalsState.Ready -> arrivalItems(arrivals.arrivals, styles)
     }
 }
 
-private fun LazyListScope.arrivalItems(arrivals: List<Arrival>) {
+private fun LazyListScope.arrivalItems(arrivals: List<Arrival>, styles: WidgetBoardStyles) {
     if (arrivals.isEmpty()) {
-        item { InfoRow("NO ARRIVALS") }
+        item { InfoRow("NO ARRIVALS", styles) }
         return
     }
-    arrivals.forEach { arrival -> item { ArrivalRow(arrival) } }
+    arrivals.forEach { arrival -> item { ArrivalRow(arrival, styles) } }
 }
 
 @Composable
-private fun StopHeader(board: StopBoard) {
+private fun StopHeader(board: StopBoard, styles: WidgetBoardStyles) {
     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             board.name.uppercase(),
-            style = WidgetTextStyles.StopName,
+            style = styles.stopName,
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        board.code?.let { Text(" #$it", style = WidgetTextStyles.StopMeta) }
+        board.code?.let { Text(" #$it", style = styles.stopMeta) }
         board.distanceMeters?.let {
-            Text(" ${formatDistance(it)}", style = WidgetTextStyles.StopMeta)
+            Text(" ${formatDistance(it)}", style = styles.stopMeta)
         }
     }
 }
 
 @Composable
-private fun InfoRow(message: String) {
-    Text("  $message", style = WidgetTextStyles.Caption, maxLines = 1)
+private fun InfoRow(message: String, styles: WidgetBoardStyles) {
+    Text("  $message", style = styles.caption, maxLines = 1)
 }
 
 @Composable
-private fun ArrivalRow(arrival: Arrival) {
+private fun ArrivalRow(arrival: Arrival, styles: WidgetBoardStyles) {
     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 1.dp)) {
-        Text(arrival.routeName.padEnd(5), style = WidgetTextStyles.ArrivalStrong)
+        Text(arrival.routeName.padEnd(5), style = styles.arrivalStrong)
         Text(
             arrival.headsign.uppercase(),
-            style = WidgetTextStyles.Arrival,
+            style = styles.arrival,
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        Text(" " + arrival.waitLabel(), style = WidgetTextStyles.ArrivalStrong)
+        Text(" " + arrival.waitLabel(), style = styles.arrivalStrong)
     }
 }

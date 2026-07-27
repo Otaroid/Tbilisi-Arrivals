@@ -19,8 +19,8 @@ import otaroid.arrivals.widget.ui.format.formatDistance
 import otaroid.arrivals.widget.ui.main.MainAction
 import otaroid.arrivals.widget.ui.main.MainUiState
 import otaroid.arrivals.widget.ui.main.NearbyStopUi
+import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
-import otaroid.arrivals.widget.ui.theme.BoardTextStyles
 
 @Composable
 fun NearbyBoard(
@@ -77,7 +77,7 @@ private fun FallbackLocationBanner(onRequestLocation: () -> Unit) {
     ) {
         Text(
             "LOCATION OFF — SHOWING CITY CENTER",
-            style = BoardTextStyles.Caption,
+            style = ArrivalsTheme.styles.caption,
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = onRequestLocation) { LedLabel("RETRY") }
@@ -88,7 +88,7 @@ private fun FallbackLocationBanner(onRequestLocation: () -> Unit) {
 private fun ErrorLine(message: String) {
     Text(
         "ERROR: ${message.uppercase()}",
-        style = BoardTextStyles.Error,
+        style = ArrivalsTheme.styles.error,
         modifier = Modifier.padding(16.dp),
     )
 }
