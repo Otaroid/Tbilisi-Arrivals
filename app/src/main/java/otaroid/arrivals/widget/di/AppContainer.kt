@@ -15,13 +15,16 @@ import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
+import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
+import otaroid.arrivals.widget.domain.repository.WidgetSelectionRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
+import otaroid.arrivals.widget.domain.usecase.AdvanceWidgetStopUseCase
 import otaroid.arrivals.widget.domain.usecase.BuildWidgetSnapshotUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
@@ -56,6 +59,7 @@ interface AppContainer {
     val favoritesRepository: FavoritesRepository
     val settingsRepository: SettingsRepository
     val snapshotRepository: WidgetSnapshotRepository
+    val widgetSelectionRepository: WidgetSelectionRepository
     val widgetRefreshScheduler: WidgetRefreshScheduler
     val widgetUpdater: WidgetUpdater
     val loadNearbyStops: LoadNearbyStopsUseCase
@@ -63,6 +67,7 @@ interface AppContainer {
     val toggleFavorite: ToggleFavoriteUseCase
     val renameFavorite: RenameFavoriteUseCase
     val buildWidgetSnapshot: BuildWidgetSnapshotUseCase
+    val advanceWidgetStop: AdvanceWidgetStopUseCase
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -96,6 +101,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
         DefaultWidgetSnapshotRepository(context)
     }
 
+    override val widgetSelectionRepository: WidgetSelectionRepository by lazy {
+        DefaultWidgetSelectionRepository(context)
+    }
+
     override val widgetRefreshScheduler: WidgetRefreshScheduler by lazy {
         WorkManagerWidgetRefreshScheduler(context)
     }
@@ -126,5 +135,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
             loadArrivals = loadArrivals,
             timeProvider = timeProvider,
         )
+    }
+
+    override val advanceWidgetStop: AdvanceWidgetStopUseCase by lazy {
+        AdvanceWidgetStopUseCase(snapshotRepository, widgetSelectionRepository, widgetUpdater)
     }
 }

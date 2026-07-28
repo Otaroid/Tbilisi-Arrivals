@@ -125,7 +125,10 @@ internal val SampleFavoritesBoardState = SampleNearbyBoardState.copy(
     favoritesStatus = BoardStatus(updatedAt = SampleUpdatedAt),
 )
 
-/** What the widget renders: the favorites board, plus the nearest one with its distance. */
+/**
+ * What the widget holds: the three nearest favorites, nearest first, each with its distance.
+ * It draws one of them at a time — which one is the rider's toggle, not part of the snapshot.
+ */
 internal val SampleWidgetSnapshot = WidgetSnapshot(
     updatedAt = SampleUpdatedAt,
     boards = listOf(
@@ -141,12 +144,14 @@ internal val SampleWidgetSnapshot = WidgetSnapshot(
             code = LibertySquare.code,
             name = LibertySquare.name,
             arrivals = ArrivalsState.Ready(emptyList()),
+            distanceMeters = 320.0,
         ),
         StopBoard(
             stopId = VakePark.id,
             code = VakePark.code,
             name = VakePark.name,
             arrivals = ArrivalsState.Unavailable,
+            distanceMeters = 1240.0,
         ),
     ),
 )

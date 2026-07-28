@@ -30,18 +30,23 @@ class BuildWidgetSnapshotUseCase(
     }
 
     /**
-     * With a usable fix and 2+ favorites, collapse to the closest one (distance shown);
-     * otherwise show every favorite with no distance.
+     * With a usable fix and 2+ favorites, narrow to the [MAX_RANKED_BOARDS] closest, nearest
+     * first and each with its distance — the boards the widget's toggle moves between.
+     * Without a fix there is nothing to rank by, so every favorite goes on with no distance.
      */
     private suspend fun selectTargets(favorites: List<FavoriteStop>): List<Target> {
         // Nothing to choose between with one favorite, so this refresh — which runs every
         // 15 minutes — skips asking for a fix at all.
         if (favorites.size <= 1) return favorites.map(::Target)
         val origin = locationRepository.currentCoordinates() ?: return favorites.map(::Target)
-        return nearestTarget(favorites, origin)?.let(::listOf) ?: favorites.map(::Target)
+        return nearestTargets(favorites, origin).ifEmpty { favorites.map(::Target) }
     }
 
-    private suspend fun nearestTarget(favorites: List<FavoriteStop>, origin: Coordinates): Target? {
+    /** A favorite the current stop list no longer carries has no coordinates to rank by. */
+    private suspend fun nearestTargets(
+        favorites: List<FavoriteStop>,
+        origin: Coordinates,
+    ): List<Target> {
         val coordinatesById = stopsRepository.stops().getOrNull().orEmpty().associate {
             it.id to it.coordinates
         }
@@ -49,7 +54,8 @@ class BuildWidgetSnapshotUseCase(
             .mapNotNull { favorite ->
                 coordinatesById[favorite.id]?.let { Target(favorite, origin.distanceTo(it)) }
             }
-            .minByOrNull { it.distanceMeters ?: Double.MAX_VALUE }
+            .sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
+            .take(MAX_RANKED_BOARDS)
     }
 
     private suspend fun boardsFor(targets: List<Target>): List<StopBoard> {
@@ -77,5 +83,8 @@ class BuildWidgetSnapshotUseCase(
 
     private companion object {
         const val MAX_ARRIVALS_PER_STOP = 4
+
+        /** How many of the nearest favorites the widget toggles between. */
+        const val MAX_RANKED_BOARDS = 3
     }
 }
