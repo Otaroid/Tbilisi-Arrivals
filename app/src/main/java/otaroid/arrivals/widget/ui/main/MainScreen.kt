@@ -72,6 +72,7 @@ fun MainScreen(
         topBar = {
             BoardTopBar(
                 status = state.status,
+                updatedAtDisplay = state.updatedAtDisplay,
                 onRefresh = { onAction(MainAction.Refresh) },
                 onOpenSettings = onOpenSettings,
             )

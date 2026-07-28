@@ -17,15 +17,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import otaroid.arrivals.widget.core.TimeProvider
+import otaroid.arrivals.widget.domain.model.AppSettings
 import otaroid.arrivals.widget.domain.model.Arrival
+import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.FavoriteStop
 import otaroid.arrivals.widget.domain.model.NearbyStop
 import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
@@ -113,6 +117,7 @@ class RefreshStatusTest {
             favoritesRepository,
             NoopRefreshScheduler(),
         ),
+        settingsRepository = FakeSettingsRepository(),
         timeProvider = TimeProvider { now },
     )
 
@@ -169,6 +174,17 @@ class RefreshStatusTest {
 
     private class FakeLocationRepository : LocationRepository {
         override suspend fun currentCoordinates(): Coordinates? = Coordinates.TBILISI_CENTER
+    }
+
+    /** The header's own setting; nothing here writes to it, so the stored defaults will do. */
+    private class FakeSettingsRepository : SettingsRepository {
+        override val settings = MutableStateFlow(AppSettings())
+
+        override suspend fun setRefreshInterval(interval: RefreshInterval) = Unit
+
+        override suspend fun setBoardTheme(theme: BoardTheme) = Unit
+
+        override suspend fun setUpdatedAtDisplay(display: UpdatedAtDisplay) = Unit
     }
 
     private class NoopRefreshScheduler : WidgetRefreshScheduler {

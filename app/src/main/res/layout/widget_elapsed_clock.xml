@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  The one cell of the widget the launcher animates rather than Glance drawing it: a
+  Chronometer ticks on the launcher's own clock, so the "time since update" counter stays
+  right between refreshes without a single wakeup of ours. See BoardContent.
+
+  Type is fixed here to match WidgetBoardStyles.clock; the colour is not, because it follows
+  the rider's board theme and is set on the RemoteViews at build time.
+-->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/elapsed_clock"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:fontFamily="monospace"
+    android:maxLines="1"
+    android:textSize="13sp" />

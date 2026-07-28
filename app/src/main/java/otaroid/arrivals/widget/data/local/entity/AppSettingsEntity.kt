@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import otaroid.arrivals.widget.domain.model.AppSettings
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 
 /**
  * Settings are stored by value rather than by enum ordinal, so reordering [RefreshInterval]
@@ -18,6 +19,7 @@ import otaroid.arrivals.widget.domain.model.RefreshInterval
 data class AppSettingsEntity(
     val refreshIntervalMinutes: Long = RefreshInterval.Default.minutes,
     @SerialName("widgetTheme") val boardTheme: String = BoardTheme.Default.name,
+    val updatedAtDisplay: String = UpdatedAtDisplay.Default.name,
 )
 
 fun AppSettingsEntity.toDomain(): AppSettings = AppSettings(
@@ -27,9 +29,12 @@ fun AppSettingsEntity.toDomain(): AppSettings = AppSettings(
     // Android 12 has no colours to read and falls back rather than rendering blank.
     boardTheme = BoardTheme.entries.firstOrNull { it.name == boardTheme && it.isAvailable }
         ?: BoardTheme.Default,
+    updatedAtDisplay = UpdatedAtDisplay.entries.firstOrNull { it.name == updatedAtDisplay }
+        ?: UpdatedAtDisplay.Default,
 )
 
 fun AppSettings.toEntity(): AppSettingsEntity = AppSettingsEntity(
     refreshIntervalMinutes = refreshInterval.minutes,
     boardTheme = boardTheme.name,
+    updatedAtDisplay = updatedAtDisplay.name,
 )

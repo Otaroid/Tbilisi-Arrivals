@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.di.Graph
-import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
@@ -29,7 +28,7 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState> = settingsRepository.settings
-        .map { SettingsUiState(it.refreshInterval, it.boardTheme) }
+        .map { SettingsUiState(it.refreshInterval, it.boardTheme, it.updatedAtDisplay) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS),
@@ -39,7 +38,11 @@ class SettingsViewModel(
     fun onAction(action: SettingsAction) {
         when (action) {
             is SettingsAction.SelectRefreshInterval -> selectRefreshInterval(action.interval)
-            is SettingsAction.SelectBoardTheme -> selectBoardTheme(action.theme)
+            is SettingsAction.SelectBoardTheme ->
+                redrawingWidget { settingsRepository.setBoardTheme(action.theme) }
+
+            is SettingsAction.SelectUpdatedAtDisplay ->
+                redrawingWidget { settingsRepository.setUpdatedAtDisplay(action.display) }
         }
     }
 
@@ -55,16 +58,17 @@ class SettingsViewModel(
     }
 
     /**
-     * The app recolours off the stored setting on its own; the widget has to be told, and
-     * only redrawn — the colours changed, not the arrivals it already holds.
+     * A setting that changes how a board *looks*. The app follows the stored value on its
+     * own; the widget has to be told, and only redrawn — what changed is the drawing, not
+     * the arrivals it already holds, so this must never turn into a fetch.
      *
      * On the application scope rather than the ViewModel's, because the obvious next move
-     * after picking a colour is to leave for the home screen and look at the widget, and a
-     * scope that dies with the activity would take the redraw with it.
+     * after picking one of these is to leave for the home screen and look at the widget, and
+     * a scope that dies with the activity would take the redraw with it.
      */
-    private fun selectBoardTheme(theme: BoardTheme) {
+    private fun redrawingWidget(write: suspend () -> Unit) {
         applicationScope.launch {
-            settingsRepository.setBoardTheme(theme)
+            write()
             widgetUpdater.updateAll()
         }
     }

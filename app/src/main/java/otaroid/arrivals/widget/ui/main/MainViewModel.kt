@@ -9,7 +9,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -23,6 +25,7 @@ import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.model.routeOptions
 import otaroid.arrivals.widget.domain.model.toFavorite
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
+import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.usecase.ArrivalsTarget
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
@@ -41,6 +44,7 @@ class MainViewModel(
     private val loadArrivals: LoadArrivalsUseCase,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
     private val renameFavoriteUseCase: RenameFavoriteUseCase,
+    private val settingsRepository: SettingsRepository,
     private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
@@ -55,6 +59,13 @@ class MainViewModel(
     init {
         favoritesRepository.favorites
             .onEach(::onFavoritesChanged)
+            .launchIn(viewModelScope)
+        // The header cell follows the setting live, so a change made in settings is already
+        // in place on the way back — the board is not reloaded to pick it up.
+        settingsRepository.settings
+            .map { it.updatedAtDisplay }
+            .distinctUntilChanged()
+            .onEach { display -> _state.update { it.copy(updatedAtDisplay = display) } }
             .launchIn(viewModelScope)
     }
 
@@ -198,6 +209,7 @@ class MainViewModel(
                     loadArrivals = container.loadArrivals,
                     toggleFavoriteUseCase = container.toggleFavorite,
                     renameFavoriteUseCase = container.renameFavorite,
+                    settingsRepository = container.settingsRepository,
                     timeProvider = container.timeProvider,
                 )
             }

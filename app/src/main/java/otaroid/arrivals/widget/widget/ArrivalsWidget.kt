@@ -8,7 +8,6 @@ import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import otaroid.arrivals.widget.di.Graph
 import otaroid.arrivals.widget.widget.ui.BoardContent
 import otaroid.arrivals.widget.widget.ui.widgetBoardStyles
@@ -22,14 +21,24 @@ class ArrivalsWidget : GlanceAppWidget() {
         Graph.init(context)
         val container = Graph.current
         val snapshots = container.snapshotRepository.snapshot
-        val themes = container.settingsRepository.settings.map { it.boardTheme }
-        // Read once up front so the first frame is already in the rider's colours instead
-        // of repainting from the default a moment later.
-        val currentTheme = themes.first()
+        // The whole settings value rather than a field of it: two of them shape the board now,
+        // and the flow is already `distinctUntilChanged`, so this costs no extra recomposition.
+        val settings = container.settingsRepository.settings
+        val selections = container.widgetSelectionRepository.selectedStopId
+        // Read both once up front so the first frame is already in the rider's colours and on
+        // the stop they last toggled to, instead of repainting from the defaults a moment later.
+        val currentSettings = settings.first()
+        val currentSelection = selections.first()
         provideContent {
             val snapshot by snapshots.collectAsState(initial = null)
-            val theme by themes.collectAsState(initial = currentTheme)
-            BoardContent(snapshot, remember(theme) { widgetBoardStyles(theme, context) })
+            val look by settings.collectAsState(initial = currentSettings)
+            val selectedStopId by selections.collectAsState(initial = currentSelection)
+            BoardContent(
+                snapshot = snapshot,
+                selectedStopId = selectedStopId,
+                updatedAtDisplay = look.updatedAtDisplay,
+                styles = remember(look.boardTheme) { widgetBoardStyles(look.boardTheme, context) },
+            )
         }
     }
 }

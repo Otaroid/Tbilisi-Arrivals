@@ -3,6 +3,8 @@ package otaroid.arrivals.widget.widget.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
+import androidx.annotation.ColorRes
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontFamily
@@ -27,6 +29,8 @@ internal class WidgetBoardStyles(
     private val dim: ColorProvider,
     val background: ColorProvider,
     val grid: ColorProvider,
+    /** The dim colour once more, for the one cell RemoteViews draws — see [BoardTint]. */
+    val dimTint: BoardTint,
 ) {
     val header = ledStyle(13.sp, weight = FontWeight.Bold)
     val clock = ledStyle(13.sp, dim)
@@ -48,6 +52,20 @@ internal class WidgetBoardStyles(
         fontWeight = weight,
         fontFamily = FontFamily.Monospace,
     )
+}
+
+/**
+ * A board colour in the form `RemoteViews` takes. Glance's `ColorProvider` reaches Glance's
+ * own composables and nothing else, so the elapsed clock — an Android `Chronometer` inflated
+ * through `AndroidRemoteViews` — needs its own handle on the same colour.
+ *
+ * The split mirrors [widgetBoardStyles]: a fixed theme resolves to an argb here, while the
+ * wallpaper one travels as the accent's resource id so the launcher still resolves it itself.
+ */
+internal sealed interface BoardTint {
+    data class Fixed(val argb: Int) : BoardTint
+
+    data class Resource(@get:ColorRes val id: Int) : BoardTint
 }
 
 /**
@@ -75,6 +93,7 @@ internal fun widgetBoardStyles(theme: BoardTheme, context: Context): WidgetBoard
             dim = ColorProvider(WallpaperAccents.Dim),
             background = background,
             grid = grid,
+            dimTint = BoardTint.Resource(WallpaperAccents.Dim),
         )
     }
     return WidgetBoardStyles(
@@ -82,5 +101,6 @@ internal fun widgetBoardStyles(theme: BoardTheme, context: Context): WidgetBoard
         dim = ColorProvider(palette.dim),
         background = background,
         grid = grid,
+        dimTint = BoardTint.Fixed(palette.dim.toArgb()),
     )
 }

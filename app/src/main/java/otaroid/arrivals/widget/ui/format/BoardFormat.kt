@@ -9,12 +9,33 @@ import otaroid.arrivals.widget.domain.model.Arrival
 
 private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
+private const val MILLIS_PER_SECOND = 1_000L
+private const val SECONDS_PER_MINUTE = 60L
+private const val SECONDS_PER_HOUR = 3_600L
+
 /** Board-style distance: whole meters up close, one decimal kilometer beyond that. */
 fun formatDistance(meters: Double): String =
     if (meters < 1000) "${meters.roundToInt()} M" else "%.1f KM".format(meters / 1000)
 
 fun formatClock(epochMillis: Long): String =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(CLOCK_FORMAT)
+
+/**
+ * How long since [sinceMillis], as `MM:SS` — or `H:MM:SS` once it passes the hour.
+ *
+ * That is `DateUtils.formatElapsedTime`, which is what the widget's `Chronometer` prints with
+ * no format of its own. The app mirrors it here rather than picking its own shape, so the two
+ * boards cannot read differently at the same moment. A clock that moved backwards — a manual
+ * time change, a network sync — reads `00:00` rather than counting down.
+ */
+fun formatElapsed(sinceMillis: Long, nowMillis: Long): String {
+    val total = ((nowMillis - sinceMillis) / MILLIS_PER_SECOND).coerceAtLeast(0)
+    val hours = total / SECONDS_PER_HOUR
+    val minutes = total % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val seconds = total % SECONDS_PER_MINUTE
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
+}
 
 /** The countdown cell: `DUE`, `N MIN`, or `--` when no time is known. */
 fun Arrival.waitLabel(): String = when (val minutes = waitMinutes) {

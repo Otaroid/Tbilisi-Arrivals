@@ -4,6 +4,7 @@ import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.FavoriteStop
 import otaroid.arrivals.widget.domain.model.RouteOption
 import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.domain.usecase.NearbyStops
 import otaroid.arrivals.widget.domain.usecase.StopArrivals
 
@@ -77,6 +78,8 @@ data class MainUiState(
     val routePicker: RoutePickerUi? = null,
     val rename: RenameStopUi? = null,
     val errorMessage: String? = null,
+    /** One setting for the whole board, not per-tab bookkeeping — hence not on [BoardStatus]. */
+    val updatedAtDisplay: UpdatedAtDisplay = UpdatedAtDisplay.Default,
 ) {
     /** The header reports on whichever board is showing. */
     val status: BoardStatus get() = when (tab) {

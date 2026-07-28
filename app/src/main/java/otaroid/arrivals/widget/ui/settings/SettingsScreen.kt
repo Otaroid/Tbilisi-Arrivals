@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.ui.main.components.BoardBar
 import otaroid.arrivals.widget.ui.main.components.boardListPadding
 import otaroid.arrivals.widget.ui.settings.components.AboutSection
@@ -67,6 +68,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             RefreshIntervalSection(state.refreshInterval, onAction)
+            HeaderClockSection(state.updatedAtDisplay, onAction)
             BoardThemeSection(state.boardTheme, onAction)
             AboutSection()
         }
@@ -103,6 +105,27 @@ private fun RefreshIntervalSection(
 }
 
 @Composable
+private fun HeaderClockSection(
+    selected: UpdatedAtDisplay,
+    onAction: (SettingsAction) -> Unit,
+) {
+    SettingsSection(
+        title = "HEADER CLOCK",
+        caption = "WHAT SITS BESIDE THE BOARD TITLE, HERE AND ON THE HOME SCREEN. THE " +
+            "WIDGET'S COUNTER TICKS ON ITS OWN — THE ARRIVALS UNDER IT STILL ONLY MOVE " +
+            "ON A REFRESH.",
+    ) {
+        UpdatedAtDisplay.entries.forEach { display ->
+            SettingsOption(
+                label = display.label(),
+                isSelected = display == selected,
+                onSelect = { onAction(SettingsAction.SelectUpdatedAtDisplay(display)) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun BoardThemeSection(selected: BoardTheme, onAction: (SettingsAction) -> Unit) {
     val context = LocalContext.current
     SettingsSection(
@@ -129,6 +152,12 @@ private fun RefreshInterval.label(): String = when (this) {
     RefreshInterval.EVERY_15 -> "EVERY 15 MIN"
     RefreshInterval.EVERY_30 -> "EVERY 30 MIN"
     RefreshInterval.HOURLY -> "EVERY HOUR"
+}
+
+/** Each label is its own sample of the format it picks. */
+private fun UpdatedAtDisplay.label(): String = when (this) {
+    UpdatedAtDisplay.CLOCK -> "14:32 — TIME OF LAST UPDATE"
+    UpdatedAtDisplay.ELAPSED -> "01:23 — TIME SINCE UPDATE"
 }
 
 private fun BoardTheme.label(): String = when (this) {
@@ -158,6 +187,7 @@ private fun GreenSettingsScreenPreview() {
             state = SettingsUiState(
                 refreshInterval = RefreshInterval.HOURLY,
                 boardTheme = BoardTheme.GREEN,
+                updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
             ),
             onAction = {},
             onBack = {},

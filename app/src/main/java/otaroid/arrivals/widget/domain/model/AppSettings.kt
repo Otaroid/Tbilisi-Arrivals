@@ -40,8 +40,27 @@ enum class BoardTheme {
     }
 }
 
+/**
+ * What the header prints beside the board title — the same cell on both surfaces. A wall
+ * clock answers "when"; a counter answers "how stale", which is the one that changes how a
+ * `3 MIN` countdown below it should be read.
+ */
+enum class UpdatedAtDisplay {
+    /** `HH:MM` — the wall clock the arrivals were fetched at. */
+    CLOCK,
+
+    /** `MM:SS` counting up since that fetch. */
+    ELAPSED,
+    ;
+
+    companion object {
+        val Default = CLOCK
+    }
+}
+
 /** Everything the settings screen owns, in one value so it travels as a single flow. */
 data class AppSettings(
     val refreshInterval: RefreshInterval = RefreshInterval.Default,
     val boardTheme: BoardTheme = BoardTheme.Default,
+    val updatedAtDisplay: UpdatedAtDisplay = UpdatedAtDisplay.Default,
 )

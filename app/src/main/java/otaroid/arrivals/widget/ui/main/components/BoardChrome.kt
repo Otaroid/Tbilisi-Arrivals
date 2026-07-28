@@ -23,13 +23,21 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.ui.format.formatClock
+import otaroid.arrivals.widget.ui.format.formatElapsed
 import otaroid.arrivals.widget.ui.main.BoardStatus
 import otaroid.arrivals.widget.ui.main.BoardTab
 import otaroid.arrivals.widget.ui.preview.BoardPreview
@@ -39,6 +47,12 @@ import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 
 /** How long one turn of the refresh glyph takes while a load is in flight. */
 private const val SPIN_MILLIS = 900
+
+/** The elapsed cell counts in whole seconds, so there is nothing to gain from a finer tick. */
+private const val TICK_MILLIS = 1_000L
+
+/** `01:23` — what an elapsed cell shows in a preview, which cannot count real time. */
+private const val PREVIEW_ELAPSED_MILLIS = 83_000L
 
 /** Breathing room around board cards, on top of whatever the system bars claim. */
 private val ListSpacing = 16.dp
@@ -83,11 +97,16 @@ fun BoardBar(
 }
 
 @Composable
-fun BoardTopBar(status: BoardStatus, onRefresh: () -> Unit, onOpenSettings: () -> Unit) {
+fun BoardTopBar(
+    status: BoardStatus,
+    updatedAtDisplay: UpdatedAtDisplay,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     BoardBar {
         Text("TBILISI ARRIVALS", style = ArrivalsTheme.styles.title)
         Spacer(Modifier.weight(1f))
-        UpdatedAtLabel(status.updatedAt)
+        UpdatedAtLabel(status.updatedAt, updatedAtDisplay)
         RefreshButton(status.isRefreshing, onRefresh)
         SettingsButton(onOpenSettings)
     }
@@ -100,10 +119,39 @@ private fun SettingsButton(onOpenSettings: () -> Unit) {
     }
 }
 
-/** Always on screen: a board that has never loaded reads `UPD --:--`, same as the widget. */
+/**
+ * Always on screen: a board that has never loaded reads `--:--` under either setting, same
+ * as the widget. The counter carries no label of its own — it is the cell that moves, which
+ * is what tells it apart from a clock.
+ */
 @Composable
-private fun UpdatedAtLabel(updatedAt: Long?) {
-    Text("UPD ${updatedAt?.let(::formatClock) ?: "--:--"}", style = ArrivalsTheme.styles.caption)
+private fun UpdatedAtLabel(updatedAt: Long?, display: UpdatedAtDisplay) {
+    val text = when (display) {
+        UpdatedAtDisplay.CLOCK -> "UPD ${updatedAt?.let(::formatClock) ?: "--:--"}"
+        // Composed only in this branch, so a board on the clock ticks nothing.
+        UpdatedAtDisplay.ELAPSED -> updatedAt?.let { elapsedSince(it) } ?: "--:--"
+    }
+    Text(text, style = ArrivalsTheme.styles.caption)
+}
+
+/**
+ * [since] as a live `MM:SS`, re-read on each whole second so the cell flips with the clock
+ * rather than a fraction after it.
+ *
+ * A preview is fixed on purpose, and counting from a sample timestamp to today would render
+ * hours of it, so under inspection the cell counts from a fixed offset instead.
+ */
+@Composable
+private fun elapsedSince(since: Long): String {
+    if (LocalInspectionMode.current) return formatElapsed(since, since + PREVIEW_ELAPSED_MILLIS)
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(since) {
+        while (true) {
+            delay(TICK_MILLIS - System.currentTimeMillis() % TICK_MILLIS)
+            now = System.currentTimeMillis()
+        }
+    }
+    return formatElapsed(since, now)
 }
 
 /**
@@ -163,8 +211,9 @@ fun LedLabel(text: String) {
 }
 
 /**
- * Settled over mid-refresh. The spin itself is an animation, so a static render shows the
- * glyph at rest either way — run the preview interactive to see it turn.
+ * Settled over mid-refresh, then the same bar on the elapsed setting. The spin and the
+ * counter are both animations, so a static render shows the glyph at rest and the counter at
+ * its fixed preview offset — run the preview interactive to see either one move.
  */
 @BoardPreview
 @Composable
@@ -173,11 +222,26 @@ private fun BoardTopBarPreview() {
         Column {
             BoardTopBar(
                 status = BoardStatus(updatedAt = SampleUpdatedAt),
+                updatedAtDisplay = UpdatedAtDisplay.CLOCK,
                 onRefresh = {},
                 onOpenSettings = {},
             )
             BoardTopBar(
                 status = BoardStatus(isRefreshing = true),
+                updatedAtDisplay = UpdatedAtDisplay.CLOCK,
+                onRefresh = {},
+                onOpenSettings = {},
+            )
+            BoardTopBar(
+                status = BoardStatus(updatedAt = SampleUpdatedAt),
+                updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
+                onRefresh = {},
+                onOpenSettings = {},
+            )
+            // Never loaded: `--:--` either way, so neither setting has a blank cell.
+            BoardTopBar(
+                status = BoardStatus(),
+                updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
                 onRefresh = {},
                 onOpenSettings = {},
             )

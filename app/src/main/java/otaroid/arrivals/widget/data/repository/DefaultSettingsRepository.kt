@@ -15,6 +15,7 @@ import otaroid.arrivals.widget.data.local.entity.toEntity
 import otaroid.arrivals.widget.domain.model.AppSettings
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 
 private val SETTINGS_KEY = stringPreferencesKey("settings")
@@ -36,6 +37,9 @@ class DefaultSettingsRepository(context: Context) : SettingsRepository {
 
     override suspend fun setBoardTheme(theme: BoardTheme) =
         update { it.copy(boardTheme = theme) }
+
+    override suspend fun setUpdatedAtDisplay(display: UpdatedAtDisplay) =
+        update { it.copy(updatedAtDisplay = display) }
 
     /** Read-modify-write inside `edit`, so two settings changed at once cannot lose one. */
     private suspend fun update(change: (AppSettings) -> AppSettings) {
