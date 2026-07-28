@@ -54,6 +54,26 @@ class WidgetStopToggleTest {
     }
 
     @Test
+    fun `a favorite out of reach is left off, so the nearest one stands alone`() = runTest {
+        favoritesRepository.favorites.value =
+            listOf(favorite(stopsRepository.all.last()), favorite(stopsRepository.all.first()))
+
+        val boards = buildSnapshot().boards
+
+        assertEquals(listOf("near"), boards.map { it.stopId })
+    }
+
+    @Test
+    fun `everything out of reach still leaves the nearest on the board`() = runTest {
+        favoritesRepository.favorites.value =
+            stopsRepository.all.filter { it.id in setOf("beyond", "furthest") }.map(::favorite)
+
+        val boards = buildSnapshot().boards
+
+        assertEquals(listOf("furthest"), boards.map { it.stopId })
+    }
+
+    @Test
     fun `without a fix every favorite goes on the board and none carries a distance`() = runTest {
         favoritesRepository.favorites.value = stopsRepository.all.map(::favorite)
         locationRepository.coordinates = null
@@ -168,13 +188,14 @@ class WidgetStopToggleTest {
         override suspend fun rename(stopId: String, customName: String?) = Unit
     }
 
-    /** Four stops, so the nearest three are a genuine narrowing. */
+    /** Five stops: three within reach, so the nearest three are a genuine narrowing. */
     private class FakeStopsRepository : StopsRepository {
         val all = listOf(
             stop("near", metersEast = 100.0),
             stop("middle", metersEast = 500.0),
-            stop("far", metersEast = 1_500.0),
+            stop("far", metersEast = 900.0),
             stop("furthest", metersEast = 4_000.0),
+            stop("beyond", metersEast = 9_000.0),
         )
 
         override fun prewarm() = Unit

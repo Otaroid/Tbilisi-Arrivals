@@ -30,9 +30,10 @@ class BuildWidgetSnapshotUseCase(
     }
 
     /**
-     * With a usable fix and 2+ favorites, narrow to the [MAX_RANKED_BOARDS] closest, nearest
-     * first and each with its distance — the boards the widget's toggle moves between.
-     * Without a fix there is nothing to rank by, so every favorite goes on with no distance.
+     * With a usable fix and 2+ favorites, narrow to the [MAX_RANKED_BOARDS] closest that are
+     * [within reach][withinReach], nearest first and each with its distance — the boards the
+     * widget's toggle moves between. Without a fix there is nothing to rank by, so every
+     * favorite goes on with no distance.
      */
     private suspend fun selectTargets(favorites: List<FavoriteStop>): List<Target> {
         // Nothing to choose between with one favorite, so this refresh — which runs every
@@ -56,7 +57,17 @@ class BuildWidgetSnapshotUseCase(
             }
             .sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
             .take(MAX_RANKED_BOARDS)
+            .withinReach()
     }
+
+    /**
+     * A favorite the rider is nowhere near is not a board they are about to want, so it is left
+     * off — and when nothing else is close the lone board takes the widget's `» NEXT` tap with
+     * it, since a single board has nowhere to toggle to. The nearest is always kept: far from
+     * everything is still a place to stand and wait.
+     */
+    private fun List<Target>.withinReach(): List<Target> =
+        take(1) + drop(1).filter { (it.distanceMeters ?: Double.MAX_VALUE) <= REACH_METERS }
 
     private suspend fun boardsFor(targets: List<Target>): List<StopBoard> {
         val arrivalsByStop = loadArrivals(
@@ -86,5 +97,8 @@ class BuildWidgetSnapshotUseCase(
 
         /** How many of the nearest favorites the widget toggles between. */
         const val MAX_RANKED_BOARDS = 3
+
+        /** How far a second board may be from the rider before it is not worth a toggle. */
+        const val REACH_METERS = 1_024.0
     }
 }
