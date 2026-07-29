@@ -71,6 +71,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.play.services.location)
 
+    // The map screen's tiles and markers. osmdroid itself stays behind this module.
+    implementation(project(":map"))
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.espresso.core)

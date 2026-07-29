@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Tbilisi Arrivals"
 include(":app")
+include(":map")

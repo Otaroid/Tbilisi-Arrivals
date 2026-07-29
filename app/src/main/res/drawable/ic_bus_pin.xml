@@ -1,0 +1,18 @@
+<!--
+  The map's stop marker: a bus, squared off the way board type is, so it reads as one of the
+  app's own glyphs rather than a Material icon that wandered in.
+
+  Drawn white and tinted at runtime with the rider's board colour — :map fills it with
+  whatever the caller asked for, so the fill here only has to be opaque. One path with
+  `evenOdd`, so the windows are holes in the body and the whole pin takes a single tint.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.5,3.5 H19.5 A2,2 0 0 1 21.5,5.5 V17 H2.5 V5.5 A2,2 0 0 1 4.5,3.5 Z M4.5,6.5 H11.2 V11.5 H4.5 Z M12.8,6.5 H19.5 V11.5 H12.8 Z M4.5,17 H8.5 V20.5 H4.5 Z M15.5,17 H19.5 V20.5 H15.5 Z" />
+</vector>

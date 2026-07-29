@@ -7,6 +7,9 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- The amber pair, mirroring BoardColors.Amber / BoardColors.AmberDim, for the surfaces
+         that are XML rather than Compose: the widget's initial layout and the launcher icon. -->
     <color name="board_black">#FF000000</color>
     <color name="board_amber">#FFFFB300</color>
+    <color name="board_amber_dim">#FF8F6A00</color>
 </resources>

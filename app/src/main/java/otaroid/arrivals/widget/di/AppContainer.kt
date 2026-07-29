@@ -27,6 +27,7 @@ import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.usecase.AdvanceWidgetStopUseCase
 import otaroid.arrivals.widget.domain.usecase.BuildWidgetSnapshotUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
+import otaroid.arrivals.widget.domain.usecase.LoadMapStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
@@ -63,6 +64,7 @@ interface AppContainer {
     val widgetRefreshScheduler: WidgetRefreshScheduler
     val widgetUpdater: WidgetUpdater
     val loadNearbyStops: LoadNearbyStopsUseCase
+    val loadMapStops: LoadMapStopsUseCase
     val loadArrivals: LoadArrivalsUseCase
     val toggleFavorite: ToggleFavoriteUseCase
     val renameFavorite: RenameFavoriteUseCase
@@ -113,6 +115,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val loadNearbyStops: LoadNearbyStopsUseCase by lazy {
         LoadNearbyStopsUseCase(locationRepository, stopsRepository)
+    }
+
+    override val loadMapStops: LoadMapStopsUseCase by lazy {
+        LoadMapStopsUseCase(locationRepository, stopsRepository)
     }
 
     override val loadArrivals: LoadArrivalsUseCase by lazy {

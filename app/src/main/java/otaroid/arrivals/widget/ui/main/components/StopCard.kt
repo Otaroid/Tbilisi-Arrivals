@@ -15,9 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
-import otaroid.arrivals.widget.ui.format.waitLabel
 import otaroid.arrivals.widget.ui.preview.BoardPreview
 import otaroid.arrivals.widget.ui.preview.PreviewBoard
 import otaroid.arrivals.widget.ui.preview.SampleArrivals
@@ -97,44 +95,6 @@ private fun RenameButton(onRename: () -> Unit) {
         color = ArrivalsTheme.palette.dim,
         modifier = Modifier.clickable(onClick = onRename).padding(4.dp),
     )
-}
-
-@Composable
-private fun ArrivalsSection(arrivals: ArrivalsState) {
-    when (arrivals) {
-        ArrivalsState.Loading -> InfoLine("LOADING…")
-        ArrivalsState.Unavailable -> InfoLine("NO DATA")
-        is ArrivalsState.Ready -> ArrivalLines(arrivals.arrivals)
-    }
-}
-
-@Composable
-private fun ArrivalLines(arrivals: List<Arrival>) {
-    if (arrivals.isEmpty()) {
-        InfoLine("NO ARRIVALS")
-        return
-    }
-    arrivals.forEach { ArrivalLine(it) }
-}
-
-@Composable
-private fun ArrivalLine(arrival: Arrival) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-        Text(arrival.routeName.padEnd(5), style = ArrivalsTheme.styles.arrivalStrong)
-        Text(
-            arrival.headsign.uppercase(),
-            style = ArrivalsTheme.styles.arrival,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(arrival.waitLabel(), style = ArrivalsTheme.styles.arrivalStrong)
-    }
-}
-
-@Composable
-private fun InfoLine(text: String) {
-    Text(text, style = ArrivalsTheme.styles.info)
 }
 
 /** Every state a card can be in, so the whole set is one preview instead of five. */

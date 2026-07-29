@@ -35,6 +35,7 @@ import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 /** Stateful entry point: owns the ViewModel and the permission prompt. */
 @Composable
 fun MainRoute(
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory),
 ) {
@@ -53,6 +54,7 @@ fun MainRoute(
         state = state,
         onAction = viewModel::onAction,
         onRequestLocation = requestLocation,
+        onOpenMap = onOpenMap,
         onOpenSettings = onOpenSettings,
     )
 }
@@ -62,6 +64,7 @@ fun MainScreen(
     state: MainUiState,
     onAction: (MainAction) -> Unit,
     onRequestLocation: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Scaffold(
@@ -74,6 +77,7 @@ fun MainScreen(
                 status = state.status,
                 updatedAtDisplay = state.updatedAtDisplay,
                 onRefresh = { onAction(MainAction.Refresh) },
+                onOpenMap = onOpenMap,
                 onOpenSettings = onOpenSettings,
             )
         },
@@ -118,6 +122,7 @@ private fun MainScreenNearbyPreview() {
             state = SampleNearbyBoardState,
             onAction = {},
             onRequestLocation = {},
+            onOpenMap = {},
             onOpenSettings = {},
         )
     }
@@ -131,6 +136,7 @@ private fun MainScreenFavoritesPreview() {
             state = SampleFavoritesBoardState,
             onAction = {},
             onRequestLocation = {},
+            onOpenMap = {},
             onOpenSettings = {},
         )
     }
@@ -145,6 +151,7 @@ private fun MainScreenRoutePickerPreview() {
             state = SampleNearbyBoardState.copy(routePicker = SampleRoutePicker),
             onAction = {},
             onRequestLocation = {},
+            onOpenMap = {},
             onOpenSettings = {},
         )
     }
@@ -164,6 +171,7 @@ private fun MainScreenThemePreview(
             state = SampleFavoritesBoardState,
             onAction = {},
             onRequestLocation = {},
+            onOpenMap = {},
             onOpenSettings = {},
         )
     }

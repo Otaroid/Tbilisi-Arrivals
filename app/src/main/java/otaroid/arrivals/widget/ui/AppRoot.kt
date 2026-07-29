@@ -18,12 +18,13 @@ import kotlinx.coroutines.flow.map
 import otaroid.arrivals.widget.di.Graph
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.ui.main.MainRoute
+import otaroid.arrivals.widget.ui.map.MapRoute
 import otaroid.arrivals.widget.ui.settings.SettingsRoute
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.theme.paletteIn
 
-private enum class AppScreen { BOARD, SETTINGS }
+private enum class AppScreen { BOARD, MAP, SETTINGS }
 
 /**
  * Owns the one piece of state above both screens: the board colour. Read here rather than
@@ -50,9 +51,9 @@ fun AppRoot() {
 }
 
 /**
- * Two screens and one way between them, so a navigation library would be all overhead.
- * The state holder keeps each screen's scroll position and prompts across the trip, the
- * way a back stack entry would.
+ * A board and the two screens reached from its top bar, each of which leads only back, so a
+ * navigation library would be all overhead. The state holder keeps each screen's scroll
+ * position and prompts across the trip, the way a back stack entry would.
  */
 @Composable
 private fun Navigation() {
@@ -61,7 +62,15 @@ private fun Navigation() {
 
     when (screen) {
         AppScreen.BOARD -> screenState.SaveableStateProvider(AppScreen.BOARD.name) {
-            MainRoute(onOpenSettings = { screen = AppScreen.SETTINGS })
+            MainRoute(
+                onOpenMap = { screen = AppScreen.MAP },
+                onOpenSettings = { screen = AppScreen.SETTINGS },
+            )
+        }
+
+        AppScreen.MAP -> screenState.SaveableStateProvider(AppScreen.MAP.name) {
+            BackHandler { screen = AppScreen.BOARD }
+            MapRoute(onBack = { screen = AppScreen.BOARD })
         }
 
         AppScreen.SETTINGS -> screenState.SaveableStateProvider(AppScreen.SETTINGS.name) {

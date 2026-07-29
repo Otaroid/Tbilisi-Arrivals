@@ -101,6 +101,7 @@ fun BoardTopBar(
     status: BoardStatus,
     updatedAtDisplay: UpdatedAtDisplay,
     onRefresh: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     BoardBar {
@@ -108,7 +109,16 @@ fun BoardTopBar(
         Spacer(Modifier.weight(1f))
         UpdatedAtLabel(status.updatedAt, updatedAtDisplay)
         RefreshButton(status.isRefreshing, onRefresh)
+        MapButton(onOpenMap)
         SettingsButton(onOpenSettings)
+    }
+}
+
+/** Between the refresh and the gear: what the board lists, laid out where it stands. */
+@Composable
+private fun MapButton(onOpenMap: () -> Unit) {
+    IconButton(onClick = onOpenMap) {
+        Text("⌖", style = ArrivalsTheme.styles.glyph)
     }
 }
 
@@ -224,18 +234,21 @@ private fun BoardTopBarPreview() {
                 status = BoardStatus(updatedAt = SampleUpdatedAt),
                 updatedAtDisplay = UpdatedAtDisplay.CLOCK,
                 onRefresh = {},
+                onOpenMap = {},
                 onOpenSettings = {},
             )
             BoardTopBar(
                 status = BoardStatus(isRefreshing = true),
                 updatedAtDisplay = UpdatedAtDisplay.CLOCK,
                 onRefresh = {},
+                onOpenMap = {},
                 onOpenSettings = {},
             )
             BoardTopBar(
                 status = BoardStatus(updatedAt = SampleUpdatedAt),
                 updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
                 onRefresh = {},
+                onOpenMap = {},
                 onOpenSettings = {},
             )
             // Never loaded: `--:--` either way, so neither setting has a blank cell.
@@ -243,6 +256,7 @@ private fun BoardTopBarPreview() {
                 status = BoardStatus(),
                 updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
                 onRefresh = {},
+                onOpenMap = {},
                 onOpenSettings = {},
             )
         }

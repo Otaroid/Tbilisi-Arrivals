@@ -14,6 +14,9 @@ import otaroid.arrivals.widget.ui.main.BoardTab
 import otaroid.arrivals.widget.ui.main.FavoriteStopUi
 import otaroid.arrivals.widget.ui.main.MainUiState
 import otaroid.arrivals.widget.ui.main.NearbyStopUi
+import otaroid.arrivals.widget.ui.map.MapPin
+import otaroid.arrivals.widget.ui.map.MapSelectionUi
+import otaroid.arrivals.widget.ui.map.MapUiState
 import otaroid.arrivals.widget.ui.main.RenameStopUi
 import otaroid.arrivals.widget.ui.main.RoutePickerUi
 
@@ -94,6 +97,31 @@ internal val SampleFavorites = listOf(
         ),
         ArrivalsState.Ready(emptyList()),
     ),
+)
+
+/**
+ * One screenful of map. Starred stops are lit and the rest dim, so a preview shows both pin
+ * colours — the map itself renders no tiles outside a device.
+ */
+internal val SampleMapPins = listOf(
+    MapPin(SampleStop, isFavorite = true),
+    MapPin(LibertySquare, isFavorite = true),
+    MapPin(VakePark, isFavorite = false),
+    MapPin(StationSquare, isFavorite = false),
+)
+
+internal val SampleMapState = MapUiState(
+    origin = SampleStop.coordinates,
+    isLoading = false,
+    pins = SampleMapPins,
+)
+
+/** A tapped pin with its board already in: what the popup looks like a moment after it opens. */
+internal val SampleMapSelection = MapSelectionUi(
+    stop = SampleStop,
+    isFavorite = true,
+    distanceMeters = 84.0,
+    arrivals = ArrivalsState.Ready(SampleArrivals.take(3)),
 )
 
 internal val SampleRouteOptions: List<RouteOption> = SampleArrivals.routeOptions()
