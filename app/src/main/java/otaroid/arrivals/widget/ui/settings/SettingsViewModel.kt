@@ -6,13 +6,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CoroutineScope
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 import otaroid.arrivals.widget.domain.widget.WidgetUpdater
@@ -25,10 +31,32 @@ class SettingsViewModel(
     private val widgetRefreshScheduler: WidgetRefreshScheduler,
     private val widgetUpdater: WidgetUpdater,
     private val applicationScope: CoroutineScope,
+    private val placesRepository: PlacesRepository,
+    private val locationRepository: LocationRepository,
 ) : ViewModel() {
 
-    val state: StateFlow<SettingsUiState> = settingsRepository.settings
-        .map { SettingsUiState(it.refreshInterval, it.boardTheme, it.updatedAtDisplay) }
+    /** The name prompt and its error: screen-only, never stored. */
+    private val prompt = MutableStateFlow(SettingsUiState())
+
+    val state: StateFlow<SettingsUiState> = combine(
+        settingsRepository.settings,
+        placesRepository.places,
+        placesRepository.walkTimings,
+        prompt,
+    ) { settings, places, walks, prompt ->
+        prompt.copy(
+            refreshInterval = settings.refreshInterval,
+            boardTheme = settings.boardTheme,
+            updatedAtDisplay = settings.updatedAtDisplay,
+            places = places.map { place ->
+                PlaceUi(
+                    id = place.id,
+                    name = place.name,
+                    walksTimed = walks.filterKeys { it.startsWith("${place.id}|") }.values.sumOf { it.size },
+                )
+            },
+        )
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS),
@@ -43,6 +71,34 @@ class SettingsViewModel(
 
             is SettingsAction.SelectUpdatedAtDisplay ->
                 redrawingWidget { settingsRepository.setUpdatedAtDisplay(action.display) }
+
+            SettingsAction.StartAddPlace -> prompt.update { it.copy(newPlaceName = "", placeError = null) }
+            is SettingsAction.EditPlaceName -> prompt.update { it.copy(newPlaceName = action.text) }
+            SettingsAction.DismissAddPlace -> prompt.update { it.copy(newPlaceName = null) }
+            SettingsAction.ConfirmAddPlace -> saveHere()
+            is SettingsAction.RemovePlace -> refreshingWidget { placesRepository.remove(action.placeId) }
+        }
+    }
+
+    /** `SAVE HERE`: the place is wherever the phone is now, so a fix is required. */
+    private fun saveHere() {
+        val name = prompt.value.newPlaceName?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return
+        prompt.update { it.copy(newPlaceName = null) }
+        viewModelScope.launch {
+            val fix = locationRepository.currentCoordinates()
+            if (fix == null) {
+                prompt.update { it.copy(placeError = "NO LOCATION FIX — ALLOW LOCATION AND TRY AGAIN") }
+                return@launch
+            }
+            refreshingWidget { placesRepository.add(Place(UUID.randomUUID().toString(), name, fix)) }
+        }
+    }
+
+    /** Places change which boards get a LEAVE line, so the widget needs new data, not a redraw. */
+    private fun refreshingWidget(write: suspend () -> Unit) {
+        applicationScope.launch {
+            write()
+            widgetRefreshScheduler.refreshNow()
         }
     }
 
@@ -82,6 +138,8 @@ class SettingsViewModel(
                     widgetRefreshScheduler = container.widgetRefreshScheduler,
                     widgetUpdater = container.widgetUpdater,
                     applicationScope = container.applicationScope,
+                    placesRepository = container.placesRepository,
+                    locationRepository = container.locationRepository,
                 )
             }
         }

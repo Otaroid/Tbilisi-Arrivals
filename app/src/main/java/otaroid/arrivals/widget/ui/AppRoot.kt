@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.map
 import otaroid.arrivals.widget.di.Graph
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.ui.main.MainRoute
+import otaroid.arrivals.widget.session.LeaveSessionService
 import otaroid.arrivals.widget.ui.map.MapRoute
+import otaroid.arrivals.widget.ui.session.LeaveSessionDialog
 import otaroid.arrivals.widget.ui.settings.SettingsRoute
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
@@ -45,9 +47,28 @@ fun AppRoot() {
 
     ArrivalsTheme(palette = palette) {
         Box(Modifier.fillMaxSize().background(BoardColors.Black)) {
-            if (theme != null) Navigation()
+            if (theme != null) {
+                Navigation()
+                LeaveSessionOverlay()
+            }
         }
     }
+}
+
+/** The running `GO`, over whichever screen is up, until the rider hides it. */
+@Composable
+private fun LeaveSessionOverlay() {
+    val context = LocalContext.current
+    val session by Graph.current.leaveSession.collectAsStateWithLifecycle()
+    var hiddenSession by rememberSaveable { mutableStateOf<Long?>(null) }
+    val current = session?.takeIf { it.startedAtMillis != hiddenSession } ?: return
+    LeaveSessionDialog(
+        session = current,
+        onWalk = { LeaveSessionService.send(context, LeaveSessionService.ACTION_WALK) },
+        onArrived = { LeaveSessionService.send(context, LeaveSessionService.ACTION_ARRIVED) },
+        onCancel = { LeaveSessionService.send(context, LeaveSessionService.ACTION_CANCEL) },
+        onHide = { hiddenSession = current.startedAtMillis },
+    )
 }
 
 /**

@@ -183,3 +183,17 @@ internal val SampleWidgetSnapshot = WidgetSnapshot(
         ),
     ),
 )
+
+/** A `GO` from home, before the rider has left: a timed walk, a target bus and its fallback. */
+internal val SampleLeaveSession = otaroid.arrivals.widget.session.LeaveSession(
+    stopId = SampleStop.id,
+    stopName = SampleStop.name,
+    walk = otaroid.arrivals.widget.domain.usecase.Walk(
+        seconds = 180,
+        place = otaroid.arrivals.widget.domain.model.Place("home", "HOME", SampleStop.coordinates),
+        isLearned = true,
+    ),
+    arrivals = ArrivalsState.Ready(SampleArrivals),
+    fetchedAtMillis = SampleUpdatedAt,
+    startedAtMillis = SampleUpdatedAt,
+)

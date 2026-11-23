@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import otaroid.arrivals.widget.core.SystemTimeProvider
 import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.data.local.StopsFileCache
@@ -13,6 +14,7 @@ import otaroid.arrivals.widget.data.remote.TtcApi
 import otaroid.arrivals.widget.data.remote.createTtcHttpClient
 import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
+import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
@@ -20,6 +22,7 @@ import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSelectionRepository
@@ -30,9 +33,11 @@ import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadMapStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 import otaroid.arrivals.widget.domain.widget.WidgetUpdater
+import otaroid.arrivals.widget.session.LeaveSession
 import otaroid.arrivals.widget.widget.GlanceWidgetUpdater
 import otaroid.arrivals.widget.widget.WorkManagerWidgetRefreshScheduler
 
@@ -58,6 +63,12 @@ interface AppContainer {
 
     val timeProvider: TimeProvider
     val favoritesRepository: FavoritesRepository
+    val placesRepository: PlacesRepository
+    val locationRepository: LocationRepository
+    val resolveWalk: ResolveWalkUseCase
+
+    /** The running `GO`, if any. Written only by the session service. */
+    val leaveSession: MutableStateFlow<LeaveSession?>
     val settingsRepository: SettingsRepository
     val snapshotRepository: WidgetSnapshotRepository
     val widgetSelectionRepository: WidgetSelectionRepository
@@ -87,12 +98,20 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     private val arrivalsRepository: ArrivalsRepository by lazy { DefaultArrivalsRepository(api) }
 
-    private val locationRepository: LocationRepository by lazy { FusedLocationRepository(context) }
+    override val locationRepository: LocationRepository by lazy { FusedLocationRepository(context) }
 
     override fun prewarmStops() = stopsRepository.prewarm()
 
     override val favoritesRepository: FavoritesRepository by lazy {
         DefaultFavoritesRepository(context)
+    }
+
+    override val leaveSession = MutableStateFlow<LeaveSession?>(null)
+
+    override val placesRepository: PlacesRepository by lazy { DefaultPlacesRepository(context) }
+
+    override val resolveWalk: ResolveWalkUseCase by lazy {
+        ResolveWalkUseCase(placesRepository, stopsRepository)
     }
 
     override val settingsRepository: SettingsRepository by lazy {
@@ -139,6 +158,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             stopsRepository = stopsRepository,
             locationRepository = locationRepository,
             loadArrivals = loadArrivals,
+            placesRepository = placesRepository,
+            resolveWalk = resolveWalk,
             timeProvider = timeProvider,
         )
     }

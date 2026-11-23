@@ -11,13 +11,23 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +36,8 @@ import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.ui.main.components.BoardBar
+import otaroid.arrivals.widget.ui.main.components.LedLabel
+import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.main.components.boardListPadding
 import otaroid.arrivals.widget.ui.settings.components.AboutSection
 import otaroid.arrivals.widget.ui.settings.components.SettingsOption
@@ -67,12 +79,14 @@ fun SettingsScreen(
                 .padding(boardListPadding()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            PlacesSection(state, onAction)
             RefreshIntervalSection(state.refreshInterval, onAction)
             HeaderClockSection(state.updatedAtDisplay, onAction)
             BoardThemeSection(state.boardTheme, onAction)
             AboutSection()
         }
     }
+    state.newPlaceName?.let { PlaceNameDialog(it, onAction) }
 }
 
 @Composable
@@ -82,6 +96,62 @@ private fun SettingsTopBar(onBack: () -> Unit) {
         Text("SETTINGS", style = ArrivalsTheme.styles.title)
     }
 }
+
+@Composable
+private fun PlacesSection(state: SettingsUiState, onAction: (SettingsAction) -> Unit) {
+    SettingsSection(
+        title = "PLACES",
+        caption = "WHERE YOU LEAVE FROM. AT A PLACE, EACH NEARBY FAVORITE GETS A LEAVE TIME. " +
+            "TAP ▶ GO, THEN START WALK AT THE DOOR AND ARRIVED AT THE STOP — THE WALK IS " +
+            "LEARNED FROM YOUR LAST TEN.",
+    ) {
+        state.places.forEach { place ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(place.name, style = ArrivalsTheme.styles.arrivalStrong, modifier = Modifier.weight(1f))
+                Text("${place.walksTimed} TIMED", style = ArrivalsTheme.styles.caption)
+                TextButton(onClick = { onAction(SettingsAction.RemovePlace(place.id)) }) { LedLabel("✕") }
+            }
+        }
+        TextButton(onClick = { onAction(SettingsAction.StartAddPlace) }) { LedLabel("+ SAVE HERE") }
+        state.placeError?.let { Text(it, style = ArrivalsTheme.styles.caption, color = BoardColors.Alert) }
+    }
+}
+
+/** Names the place `SAVE HERE` is about to store at the current fix. */
+@Composable
+private fun PlaceNameDialog(name: String, onAction: (SettingsAction) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissAddPlace) },
+        containerColor = BoardColors.Panel,
+        title = { Text("NAME THIS PLACE", style = ArrivalsTheme.styles.stopName) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { onAction(SettingsAction.EditPlaceName(it.take(MAX_PLACE_NAME))) },
+                singleLine = true,
+                textStyle = ArrivalsTheme.styles.stopName,
+                placeholder = { Text("HOME", style = ArrivalsTheme.styles.info) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onAction(SettingsAction.ConfirmAddPlace) }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = ArrivalsTheme.palette.text,
+                    unfocusedTextColor = ArrivalsTheme.palette.text,
+                    cursorColor = ArrivalsTheme.palette.text,
+                    focusedBorderColor = ArrivalsTheme.palette.text,
+                    unfocusedBorderColor = ArrivalsTheme.palette.dim,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onAction(SettingsAction.ConfirmAddPlace) }) { LedLabel("SAVE HERE") }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(SettingsAction.DismissAddPlace) }) { LedLabel("CANCEL") }
+        },
+    )
+}
+
+private const val MAX_PLACE_NAME = 16
 
 @Composable
 private fun RefreshIntervalSection(
@@ -185,6 +255,7 @@ private fun GreenSettingsScreenPreview() {
     PreviewBoard(BoardTheme.GREEN) {
         SettingsScreen(
             state = SettingsUiState(
+                places = listOf(PlaceUi("home", "HOME", walksTimed = 4), PlaceUi("work", "WORK", 0)),
                 refreshInterval = RefreshInterval.HOURLY,
                 boardTheme = BoardTheme.GREEN,
                 updatedAtDisplay = UpdatedAtDisplay.ELAPSED,

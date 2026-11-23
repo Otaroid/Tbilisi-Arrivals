@@ -20,6 +20,9 @@ import otaroid.arrivals.widget.domain.model.selectedIndex
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.PlacesRepository
+import otaroid.arrivals.widget.domain.model.Place
+import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSelectionRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
@@ -155,6 +158,8 @@ class WidgetStopToggleTest {
         stopsRepository = stopsRepository,
         locationRepository = locationRepository,
         loadArrivals = LoadArrivalsUseCase(FakeArrivalsRepository()),
+        placesRepository = NoPlaces,
+        resolveWalk = ResolveWalkUseCase(NoPlaces, stopsRepository),
         timeProvider = TimeProvider { BUILD_TIME },
     )()
 
@@ -179,6 +184,15 @@ class WidgetStopToggleTest {
     }
 
     private fun favorite(stop: Stop) = FavoriteStop(stop.id, stop.code, stop.name)
+
+    /** No saved places: these tests are about which boards, not when to leave. */
+    private object NoPlaces : PlacesRepository {
+        override val places = MutableStateFlow<List<Place>>(emptyList())
+        override val walkTimings = MutableStateFlow<Map<String, List<Int>>>(emptyMap())
+        override suspend fun add(place: Place) = Unit
+        override suspend fun remove(placeId: String) = Unit
+        override suspend fun recordWalk(placeId: String, stopId: String, seconds: Int) = Unit
+    }
 
     private class FakeFavoritesRepository : FavoritesRepository {
         override val favorites = MutableStateFlow<List<FavoriteStop>>(emptyList())

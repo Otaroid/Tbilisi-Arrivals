@@ -8,6 +8,15 @@ data class StopBoard(
     val arrivals: ArrivalsState,
     /** Meters from the current location; set only when the boards were ranked by distance. */
     val distanceMeters: Double? = null,
+    /** When to leave the saved place the rider is at for this stop; null when not at one. */
+    val leave: LeaveAt? = null,
+)
+
+/** `LEAVE 08:12 · 12` — a wall-clock time, since the widget is redrawn far too rarely to count down. */
+data class LeaveAt(
+    val atMillis: Long,
+    val routeName: String,
+    val isRealtime: Boolean,
 )
 
 /**
