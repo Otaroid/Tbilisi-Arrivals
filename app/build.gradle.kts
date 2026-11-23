@@ -70,6 +70,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.play.services.location)
+    // Gemini Nano through AICore: on-device, no key; absent phones just hide the features.
+    implementation(libs.mlkit.genai.prompt)
 
     // The map screen's tiles and markers. osmdroid itself stays behind this module.
     implementation(project(":map"))

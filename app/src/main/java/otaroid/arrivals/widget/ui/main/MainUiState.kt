@@ -80,6 +80,10 @@ data class MainUiState(
     val errorMessage: String? = null,
     /** One setting for the whole board, not per-tab bookkeeping — hence not on [BoardStatus]. */
     val updatedAtDisplay: UpdatedAtDisplay = UpdatedAtDisplay.Default,
+    /** Gemini Nano's line over the favorites board; null without Nano or without a usable reply. */
+    val favoritesSummary: String? = null,
+    /** Nano runs on this phone, so the `✦ WHERE TO?` row is worth showing. */
+    val canAsk: Boolean = false,
 ) {
     /** The header reports on whichever board is showing. */
     val status: BoardStatus get() = when (tab) {

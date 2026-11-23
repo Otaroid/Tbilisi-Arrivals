@@ -12,8 +12,9 @@ class DefaultTripPlannerRepository(private val api: TtcApi) : TripPlannerReposit
     override suspend fun plan(
         from: Coordinates,
         to: Coordinates,
-        departAtMillis: Long,
+        atMillis: Long,
+        arriveBy: Boolean,
     ): Result<List<Itinerary>> = safeCall {
-        api.plan(from, to, departAtMillis).itineraries.map(ItineraryDto::toDomain)
+        api.plan(from, to, atMillis, arriveBy).itineraries.map(ItineraryDto::toDomain)
     }
 }

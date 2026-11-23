@@ -1,19 +1,27 @@
 package otaroid.arrivals.widget.ui.main
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import otaroid.arrivals.widget.domain.model.BoardTheme
@@ -27,16 +35,21 @@ import otaroid.arrivals.widget.ui.permission.rememberLocationPermissionRequest
 import otaroid.arrivals.widget.ui.preview.BoardScreenPreview
 import otaroid.arrivals.widget.ui.preview.BoardThemeProvider
 import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleBoardSummary
 import otaroid.arrivals.widget.ui.preview.SampleFavoritesBoardState
 import otaroid.arrivals.widget.ui.preview.SampleNearbyBoardState
 import otaroid.arrivals.widget.ui.preview.SampleRoutePicker
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
+
+/** How often the on-screen board asks whether its arrivals have gone stale. */
+private const val STALE_CHECK_MILLIS = 15_000L
 
 /** Stateful entry point: owns the ViewModel and the permission prompt. */
 @Composable
 fun MainRoute(
     onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAsk: () -> Unit,
     viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -50,12 +63,25 @@ fun MainRoute(
     val needsFirstLoad = state.needsInitialNearbyLoad
     LaunchedEffect(Unit) { if (needsFirstLoad) requestLocation() }
 
+    // Only while the board is actually on screen: the first check on coming back is immediate,
+    // and nothing ticks behind another app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.onAction(MainAction.RefreshIfStale)
+                delay(STALE_CHECK_MILLIS)
+            }
+        }
+    }
+
     MainScreen(
         state = state,
         onAction = viewModel::onAction,
         onRequestLocation = requestLocation,
         onOpenMap = onOpenMap,
         onOpenSettings = onOpenSettings,
+        onOpenAsk = onOpenAsk,
     )
 }
 
@@ -66,6 +92,7 @@ fun MainScreen(
     onRequestLocation: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAsk: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = ArrivalsTheme.palette.background,
@@ -95,6 +122,7 @@ fun MainScreen(
                 favoriteCount = state.favorites.size,
                 onSelect = { onAction(MainAction.SelectTab(it)) },
             )
+            if (state.canAsk) AskRow(onOpenAsk)
             SelectedBoard(state, onAction, onRequestLocation)
         }
     }
@@ -110,8 +138,22 @@ private fun SelectedBoard(
 ) {
     when (state.tab) {
         BoardTab.NEARBY -> NearbyBoard(state, onAction, onRequestLocation)
-        BoardTab.FAVORITES -> FavoritesBoard(state.favorites, state.favoritesStatus, onAction)
+        BoardTab.FAVORITES ->
+            FavoritesBoard(state.favorites, state.favoritesStatus, onAction, state.favoritesSummary)
     }
+}
+
+/** The way into the typed planner — a row, since the top bar has no room left for a glyph. */
+@Composable
+private fun AskRow(onOpenAsk: () -> Unit) {
+    Text(
+        "✦ WHERE TO?",
+        style = ArrivalsTheme.styles.info,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenAsk)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
 }
 
 @BoardScreenPreview
@@ -133,7 +175,7 @@ private fun MainScreenNearbyPreview() {
 private fun MainScreenFavoritesPreview() {
     PreviewBoard {
         MainScreen(
-            state = SampleFavoritesBoardState,
+            state = SampleFavoritesBoardState.copy(canAsk = true, favoritesSummary = SampleBoardSummary),
             onAction = {},
             onRequestLocation = {},
             onOpenMap = {},

@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.trips.TripAlerts
 import otaroid.arrivals.widget.core.SystemTimeProvider
 import otaroid.arrivals.widget.core.TimeProvider
+import otaroid.arrivals.widget.data.ai.GeminiNanoAssistant
 import otaroid.arrivals.widget.data.local.StopsFileCache
 import otaroid.arrivals.widget.data.location.FusedLocationRepository
 import otaroid.arrivals.widget.data.remote.KtorTtcApi
@@ -25,6 +26,7 @@ import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
+import otaroid.arrivals.widget.domain.repository.AssistantRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
@@ -33,12 +35,15 @@ import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSelectionRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.usecase.AdvanceWidgetStopUseCase
+import otaroid.arrivals.widget.domain.usecase.AskTripUseCase
 import otaroid.arrivals.widget.domain.usecase.BuildWidgetSnapshotUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadMapStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
+import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 import otaroid.arrivals.widget.domain.widget.WidgetUpdater
@@ -73,6 +78,12 @@ interface AppContainer {
     val resolveWalk: ResolveWalkUseCase
 
     val planTrip: PlanTripUseCase
+
+    /** Gemini Nano, on the phone. Foreground only — never from the widget, worker or a service. */
+    val assistant: AssistantRepository
+    val askTrip: AskTripUseCase
+    val summarizeBoard: SummarizeBoardUseCase
+    val secondOpinion: SecondOpinionUseCase
 
     /** Plans [tripId] right now, schedule or not, and posts what it found. */
     fun checkTripNow(tripId: String)
@@ -121,9 +132,21 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val leaveSession = MutableStateFlow<LeaveSession?>(null)
 
+    private val tripPlanner by lazy { DefaultTripPlannerRepository(api) }
+
     override val planTrip: PlanTripUseCase by lazy {
-        PlanTripUseCase(placesRepository, stopsRepository, DefaultTripPlannerRepository(api))
+        PlanTripUseCase(placesRepository, stopsRepository, tripPlanner)
     }
+
+    override val assistant: AssistantRepository by lazy { GeminiNanoAssistant(applicationScope) }
+
+    override val askTrip: AskTripUseCase by lazy {
+        AskTripUseCase(assistant, placesRepository, stopsRepository, locationRepository, tripPlanner, timeProvider)
+    }
+
+    override val summarizeBoard: SummarizeBoardUseCase by lazy { SummarizeBoardUseCase(assistant) }
+
+    override val secondOpinion: SecondOpinionUseCase by lazy { SecondOpinionUseCase(assistant) }
 
     private val appContext = context.applicationContext
 

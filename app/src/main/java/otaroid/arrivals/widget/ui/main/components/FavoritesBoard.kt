@@ -25,18 +25,23 @@ fun FavoritesBoard(
     favorites: List<FavoriteStopUi>,
     status: BoardStatus,
     onAction: (MainAction) -> Unit,
+    summary: String? = null,
 ) {
     BoardPullToRefresh(
         isRefreshing = status.isRefreshing,
         onRefresh = { onAction(MainAction.Refresh) },
     ) {
-        FavoritesList(favorites, onAction)
+        FavoritesList(favorites, summary, onAction)
     }
 }
 
 /** The placeholder lives inside the list so an empty board can still be pulled. */
 @Composable
-private fun FavoritesList(favorites: List<FavoriteStopUi>, onAction: (MainAction) -> Unit) {
+private fun FavoritesList(
+    favorites: List<FavoriteStopUi>,
+    summary: String?,
+    onAction: (MainAction) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -45,6 +50,8 @@ private fun FavoritesList(favorites: List<FavoriteStopUi>, onAction: (MainAction
         if (favorites.isEmpty()) {
             item { EmptyFavorites(Modifier.fillParentMaxSize()) }
         } else {
+            // ✦ marks it as Gemini Nano's words, not the gateway's.
+            summary?.let { item(key = "summary") { Text("✦ $it", style = ArrivalsTheme.styles.arrivalStrong) } }
             items(favorites, key = { it.stop.id }) { favorite ->
                 StopCard(
                     card = favorite.toCard(),

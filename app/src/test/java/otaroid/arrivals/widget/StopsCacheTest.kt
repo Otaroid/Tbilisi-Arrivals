@@ -137,7 +137,8 @@ class StopsCacheTest {
         override suspend fun plan(
             from: otaroid.arrivals.widget.domain.model.Coordinates,
             to: otaroid.arrivals.widget.domain.model.Coordinates,
-            departAtMillis: Long,
+            atMillis: Long,
+            arriveBy: Boolean,
         ) = otaroid.arrivals.widget.data.remote.dto.PlanDto()
 
         var failing = false

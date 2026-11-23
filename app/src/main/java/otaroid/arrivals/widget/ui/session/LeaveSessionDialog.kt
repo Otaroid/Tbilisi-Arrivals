@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import otaroid.arrivals.widget.session.LeaveSession
+import otaroid.arrivals.widget.ui.format.formatClock
 import otaroid.arrivals.widget.ui.format.formatElapsed
 import otaroid.arrivals.widget.ui.main.components.LedLabel
 import otaroid.arrivals.widget.ui.preview.BoardDialogPreview
@@ -35,6 +36,8 @@ fun LeaveSessionDialog(
     onArrived: () -> Unit,
     onCancel: () -> Unit,
     onHide: () -> Unit,
+    /** Gemini Nano's read of when the tracked bus really turns up; null when it has none. */
+    guessMillis: Long? = null,
 ) {
     val now = rememberNow(session.fetchedAtMillis)
     AlertDialog(
@@ -52,6 +55,10 @@ fun LeaveSessionDialog(
                     style = ArrivalsTheme.styles.caption,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                // Beside the gateway's time, never instead of it: ✦ marks a model's guess.
+                guessMillis?.let {
+                    Text("✦ NANO GUESS ~${formatClock(it)}", style = ArrivalsTheme.styles.caption)
+                }
             }
         },
         confirmButton = {
@@ -84,7 +91,9 @@ private fun rememberNow(frozenAt: Long): Long {
 @BoardDialogPreview
 @Composable
 private fun LeaveSessionDialogPreview() {
-    PreviewBoard { LeaveSessionDialog(SampleLeaveSession, {}, {}, {}, {}) }
+    PreviewBoard {
+        LeaveSessionDialog(SampleLeaveSession, {}, {}, {}, {}, guessMillis = SampleLeaveSession.fetchedAtMillis + 7 * 60_000L)
+    }
 }
 
 @BoardDialogPreview

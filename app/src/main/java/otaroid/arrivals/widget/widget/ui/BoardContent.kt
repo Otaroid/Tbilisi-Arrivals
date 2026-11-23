@@ -143,7 +143,7 @@ private fun BoardBody(
     when {
         snapshot == null -> Text("LOADING…", style = styles.info)
         boards.isEmpty() -> NoFavoritesPrompt(styles)
-        else -> BoardList(boards, boards.selectedIndex(selectedStopId), styles, modifier)
+        else -> BoardList(boards, boards.selectedIndex(selectedStopId), snapshot.updatedAt, styles, modifier)
     }
 }
 
@@ -168,11 +168,12 @@ private fun NoFavoritesPrompt(styles: WidgetBoardStyles) {
 private fun BoardList(
     boards: List<StopBoard>,
     selected: Int,
+    fetchedAt: Long,
     styles: WidgetBoardStyles,
     modifier: GlanceModifier,
 ) {
     LazyColumn(modifier = modifier) {
-        stopBoardItems(boards[selected], styles)
+        stopBoardItems(boards[selected], fetchedAt, styles)
         item { BoardFooter(position = selected + 1, total = boards.size, styles = styles) }
     }
 }

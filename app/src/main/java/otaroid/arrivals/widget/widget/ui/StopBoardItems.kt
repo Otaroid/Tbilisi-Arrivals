@@ -26,25 +26,29 @@ import otaroid.arrivals.widget.session.LeaveSessionService
 import otaroid.arrivals.widget.ui.MainActivity
 import otaroid.arrivals.widget.ui.format.formatClock
 import otaroid.arrivals.widget.ui.format.formatDistance
-import otaroid.arrivals.widget.ui.format.waitLabel
+import otaroid.arrivals.widget.ui.format.dueClockLabel
 
-/** One stop: its header row, then either its arrivals or why there are none. */
-internal fun LazyListScope.stopBoardItems(board: StopBoard, styles: WidgetBoardStyles) {
+/**
+ * One stop: its header row, then either its arrivals or why there are none. Arrivals read as
+ * the clock time they are due ([fetchedAt] + wait), never `N MIN`: the widget is redrawn every
+ * 15–60 min, and a countdown painted once is wrong a minute later.
+ */
+internal fun LazyListScope.stopBoardItems(board: StopBoard, fetchedAt: Long, styles: WidgetBoardStyles) {
     item { StopHeader(board, styles) }
     item { LeaveRow(board, styles) }
     when (val arrivals = board.arrivals) {
         ArrivalsState.Loading -> item { InfoRow("LOADING…", styles) }
         ArrivalsState.Unavailable -> item { InfoRow("NO DATA", styles) }
-        is ArrivalsState.Ready -> arrivalItems(arrivals.arrivals, styles)
+        is ArrivalsState.Ready -> arrivalItems(arrivals.arrivals, fetchedAt, styles)
     }
 }
 
-private fun LazyListScope.arrivalItems(arrivals: List<Arrival>, styles: WidgetBoardStyles) {
+private fun LazyListScope.arrivalItems(arrivals: List<Arrival>, fetchedAt: Long, styles: WidgetBoardStyles) {
     if (arrivals.isEmpty()) {
         item { InfoRow("NO ARRIVALS", styles) }
         return
     }
-    arrivals.forEach { arrival -> item { ArrivalRow(arrival, styles) } }
+    arrivals.forEach { arrival -> item { ArrivalRow(arrival, fetchedAt, styles) } }
 }
 
 @Composable
@@ -69,7 +73,7 @@ private fun InfoRow(message: String, styles: WidgetBoardStyles) {
 }
 
 @Composable
-private fun ArrivalRow(arrival: Arrival, styles: WidgetBoardStyles) {
+private fun ArrivalRow(arrival: Arrival, fetchedAt: Long, styles: WidgetBoardStyles) {
     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 1.dp)) {
         Text(arrival.routeName.padEnd(5), style = styles.arrivalStrong)
         Text(
@@ -78,7 +82,7 @@ private fun ArrivalRow(arrival: Arrival, styles: WidgetBoardStyles) {
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        Text(" " + arrival.waitLabel(), style = styles.arrivalStrong)
+        Text(" " + arrival.dueClockLabel(fetchedAt), style = styles.arrivalStrong)
     }
 }
 

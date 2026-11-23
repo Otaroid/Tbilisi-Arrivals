@@ -37,6 +37,10 @@ fun formatElapsed(sinceMillis: Long, nowMillis: Long): String {
     else "%02d:%02d".format(minutes, seconds)
 }
 
+/** The widget's time cell: the clock time the bus is due, counted from [fetchedAtMillis]; `--` when unknown. */
+fun Arrival.dueClockLabel(fetchedAtMillis: Long): String =
+    waitMinutes?.let { formatClock(fetchedAtMillis + it * 60_000L) } ?: "--"
+
 /** The countdown cell: `DUE`, `N MIN`, or `--` when no time is known. */
 fun Arrival.waitLabel(): String = when (val minutes = waitMinutes) {
     null -> "--"

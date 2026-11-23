@@ -90,7 +90,7 @@ class LeaveSessionService : Service() {
         while (true) {
             val arrivals = container.loadArrivals(listOf(target), forceRefresh = true).first().arrivals
             val fetchedAt = container.timeProvider.nowMillis()
-            container.leaveSession.update { it?.copy(arrivals = arrivals, fetchedAtMillis = fetchedAt) }
+            container.leaveSession.update { it?.polled(arrivals, fetchedAt) }
             val session = container.leaveSession.value ?: return
             val expired = session.walkStartedAtMillis?.let { fetchedAt - it > WALKING_LIMIT_MILLIS }
                 ?: (fetchedAt - session.startedAtMillis > PLANNING_LIMIT_MILLIS)

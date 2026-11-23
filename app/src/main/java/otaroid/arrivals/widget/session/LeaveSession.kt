@@ -5,7 +5,14 @@ import otaroid.arrivals.widget.domain.leavePlan
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.SoonestFirst
+import otaroid.arrivals.widget.domain.usecase.Reading
 import otaroid.arrivals.widget.domain.usecase.Walk
+
+/** Two minutes of 30 s polls: enough for a trend, short enough to forget a bus that went. */
+private const val TRAIL_LENGTH = 5
+
+/** A wait that grows by more than this between polls is the next bus, not this one running late. */
+private const val NEXT_BUS_JUMP_MINUTES = 3
 
 /**
  * A rider-started `GO`: one stop polled until the rider leaves, then the walk timed until
@@ -22,6 +29,8 @@ data class LeaveSession(
     val startedAtMillis: Long,
     /** Set once the rider taps START WALK. */
     val walkStartedAtMillis: Long? = null,
+    /** Each route's next bus over the last few polls, per direction — what the second opinion reads. */
+    val trail: Map<String, List<Reading>> = emptyMap(),
 ) {
     val isWalking: Boolean get() = walkStartedAtMillis != null
 
@@ -29,12 +38,22 @@ data class LeaveSession(
 
     val plan: LeavePlan? get() = walk?.let { walk -> ready?.let { leavePlan(it, walk.seconds) } }
 
+    /** The bus this session is about: the planned one, else simply the next due. */
+    val trackedBus: Arrival?
+        get() = plan?.target ?: ready?.filter { it.waitMinutes != null }?.minWithOrNull(SoonestFirst)
+
+    /** The readings behind [bus]: its route, in its direction. */
+    fun trailOf(bus: Arrival): List<Reading> = trail[bus.trailKey].orEmpty()
+
+    /** [arrivals] as one more poll, fetched at [atMillis]. */
+    fun polled(arrivals: ArrivalsState, atMillis: Long): LeaveSession =
+        copy(arrivals = arrivals, fetchedAtMillis = atMillis, trail = trail.recorded(arrivals, atMillis))
+
     /** The big line: what to do now. */
     fun headline(nowMillis: Long): String {
         val arrivals = ready ?: return if (arrivals is ArrivalsState.Loading) "LOADING…" else "NO DATA"
         if (isWalking || walk == null) {
-            val next = (plan?.target ?: arrivals.filter { it.waitMinutes != null }.minWithOrNull(SoonestFirst))
-                ?: return "NO ARRIVALS"
+            val next = trackedBus ?: return "NO ARRIVALS"
             val prefix = if (isWalking) "WALKING · " else "NEXT "
             return "$prefix${next.routeName} IN ${minutesLeft(next.waitMinutes!! * 60, nowMillis)} MIN"
         }
@@ -54,3 +73,25 @@ data class LeaveSession(
     private fun minutesLeft(secondsAtFetch: Int, nowMillis: Long): Int =
         ((secondsAtFetch - (nowMillis - fetchedAtMillis) / 1_000) / 60).toInt().coerceAtLeast(0)
 }
+
+/**
+ * Adds one poll to each route's trail. A failed poll adds nothing, and a route's trail starts
+ * over when its wait jumps up — that bus has gone and the next is being tracked.
+ */
+internal fun Map<String, List<Reading>>.recorded(
+    arrivals: ArrivalsState,
+    atMillis: Long,
+): Map<String, List<Reading>> {
+    val ready = (arrivals as? ArrivalsState.Ready)?.arrivals ?: return this
+    return ready.mapNotNull { arrival -> arrival.waitMinutes?.let { arrival.trailKey to it } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (key, waits) ->
+            val minutes = waits.min()
+            val previous = this[key].orEmpty()
+            val sameBus = previous.lastOrNull()?.let { minutes <= it.minutes + NEXT_BUS_JUMP_MINUTES } ?: false
+            ((if (sameBus) previous else emptyList()) + Reading(atMillis, minutes)).takeLast(TRAIL_LENGTH)
+        }
+}
+
+/** A route can call at one stop in both directions; each direction's bus is its own trail. */
+private val Arrival.trailKey: String get() = "$routeName→$headsign"

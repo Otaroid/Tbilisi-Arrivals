@@ -18,8 +18,11 @@ interface TtcApi {
 
     suspend fun arrivals(stopId: String, locale: String = DEFAULT_LOCALE): List<ArrivalDto>
 
-    /** Door-to-door itineraries leaving [from] at [departAtMillis], realtime included. */
-    suspend fun plan(from: Coordinates, to: Coordinates, departAtMillis: Long): PlanDto
+    /**
+     * Door-to-door itineraries from [from], realtime included: leaving at [atMillis], or arriving
+     * by it when [arriveBy].
+     */
+    suspend fun plan(from: Coordinates, to: Coordinates, atMillis: Long, arriveBy: Boolean = false): PlanDto
 
     companion object {
         const val DEFAULT_LOCALE = "en"
@@ -42,12 +45,12 @@ class KtorTtcApi(private val client: HttpClient) : TtcApi {
             parameter("ignoreScheduledArrivalTimes", "false")
         }.body()
 
-    override suspend fun plan(from: Coordinates, to: Coordinates, departAtMillis: Long): PlanDto {
-        val at = Instant.ofEpochMilli(departAtMillis).atZone(TBILISI_ZONE)
+    override suspend fun plan(from: Coordinates, to: Coordinates, atMillis: Long, arriveBy: Boolean): PlanDto {
+        val at = Instant.ofEpochMilli(atMillis).atZone(TBILISI_ZONE)
         return client.get("$BASE_URL/plan") {
             parameter("fromPlace", "${from.latitude},${from.longitude}")
             parameter("toPlace", "${to.latitude},${to.longitude}")
-            parameter("departMode", "departAt")
+            parameter("departMode", if (arriveBy) "arriveBy" else "departAt")
             parameter("date", at.format(DateTimeFormatter.ISO_LOCAL_DATE))
             parameter("time", at.format(DateTimeFormatter.ofPattern("HH:mm")))
             parameter("modes", "WALK,BUS,SUBWAY,GONDOLA")
