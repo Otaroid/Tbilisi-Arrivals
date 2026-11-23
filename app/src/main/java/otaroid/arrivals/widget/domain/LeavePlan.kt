@@ -3,6 +3,8 @@ package otaroid.arrivals.widget.domain
 import kotlin.math.roundToInt
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.Coordinates
+import otaroid.arrivals.widget.domain.model.Itinerary
+import otaroid.arrivals.widget.domain.model.Leg
 import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.SoonestFirst
 
@@ -19,7 +21,7 @@ const val WALK_SAMPLES_KEPT = 10
 const val LEAVE_MARGIN_SECONDS = 60
 
 private const val WALK_DETOUR_FACTOR = 1.3
-private const val WALK_SPEED_MPS = 1.3
+internal const val WALK_SPEED_MPS = 1.3
 private const val MIN_WALK_SECONDS = 30
 private const val MAX_WALK_SECONDS = 30 * 60
 
@@ -77,3 +79,45 @@ fun leavePlan(arrivals: List<Arrival>, walkSeconds: Int): LeavePlan? {
         next = timed.getOrNull(index + 1),
     )
 }
+
+/**
+ * The geofences fire at their edges, not at the door or the stop, so the walk across both
+ * radii is added back to the time between them.
+ */
+fun fenceWalkSeconds(elapsedMillis: Long, placeRadiusMeters: Double, stopRadiusMeters: Double): Int =
+    (elapsedMillis / 1_000 + (placeRadiusMeters + stopRadiusMeters) / WALK_SPEED_MPS).roundToInt()
+
+/**
+ * The plan for one trip: which itinerary, and when to leave for it. [walkSeconds] is the
+ * rider's own walk to [boarding], not the planner's guess.
+ */
+data class TripPlan(
+    val itinerary: Itinerary,
+    val boarding: Leg?,
+    val walkSeconds: Int,
+    val leaveAtMillis: Long,
+)
+
+/**
+ * The best itinerary the rider can still make: earliest arrival, and of those the one that
+ * lets them leave latest. The leave time comes from the first ride's departure minus the
+ * rider's walk ([walkFor], null = trust the planner's) and [LEAVE_MARGIN_SECONDS]; a walk-only
+ * itinerary leaves when the planner says.
+ */
+fun List<Itinerary>.bestPlan(
+    nowMillis: Long,
+    walkFor: (Itinerary) -> Int?,
+): TripPlan? = mapNotNull { itinerary ->
+    val boarding = itinerary.legs.firstOrNull { it.isTransit }
+    val plannerWalk = itinerary.legs.takeWhile { !it.isTransit }.sumOf { it.durationSeconds }
+    val walk = walkFor(itinerary) ?: plannerWalk
+    val leaveAt = if (boarding == null) {
+        itinerary.startMillis
+    } else {
+        boarding.startMillis - (walk + LEAVE_MARGIN_SECONDS) * 1_000L
+    }
+    // Up to one margin late is still on time — that is what the margin is for — and the alarm
+    // set for leave time fires a few seconds after it, so without this the plan it was set for
+    // has always just gone.
+    TripPlan(itinerary, boarding, walk, leaveAt).takeIf { leaveAt >= nowMillis - LEAVE_MARGIN_SECONDS * 1_000L }
+}.minWithOrNull(compareBy<TripPlan> { it.itinerary.endMillis }.thenByDescending { it.leaveAtMillis })

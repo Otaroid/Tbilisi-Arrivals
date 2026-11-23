@@ -21,4 +21,16 @@ sealed interface SettingsAction {
     data object DismissAddPlace : SettingsAction
 
     data class RemovePlace(val placeId: String) : SettingsAction
+
+    data object StartAddTrip : SettingsAction
+
+    data class EditTrip(val draft: TripDraft) : SettingsAction
+
+    data object ConfirmTrip : SettingsAction
+
+    data object DismissTrip : SettingsAction
+
+    data class RemoveTrip(val tripId: String) : SettingsAction
+
+    data class CheckTrip(val tripId: String) : SettingsAction
 }

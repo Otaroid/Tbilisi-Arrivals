@@ -13,14 +13,37 @@ Real-time Tbilisi bus arrivals for Android, laid out like a station departure bo
 - **Nearby stops.** The closest stops to you, each showing live arrivals (`DUE`, `N MIN`).
 - **Favorites.** Star a stop, choose which bus routes it shows, and rename it (for example "HOME").
 - **Home-screen widget.** Shows your three nearest favorites one at a time, with `» NEXT` to switch between them and `⟳ REFRESH` to update. The widget redraws only from data a background worker already fetched; it never makes network calls itself.
-- **When to leave.**
+- **Trips with automatic alerts.**
+  - Set up a commute, for example `HOME → WORK, MON–FRI 08:00–08:45`.
+  - During that window the app plans the trip itself, using TTC's own journey planner: it compares stops, buses, the metro and transfers.
+  - It uses your real walking time to the first stop.
+  - You get an alert 5 minutes before you need to leave, then another at leave time. Nothing to tap.
+- **Automatic walk timing.** Geofences notice when you leave home and when you reach a stop, and record how long that walk took. This needs location set to "Allow all the time".
+- **When to leave from a stop.**
   - Save the places you leave from, such as Home and Work.
   - When you're at one, each nearby favorite on the widget shows a line like `LEAVE 08:12 · 12`.
   - Tap `▶ GO` for a live countdown, shown both as a notification and in the app.
   - Tap `START WALK` at your door and `ARRIVED` at the stop. The app learns your real walking time from your last ten walks.
 - **Themes.** Amber, green, ice, red, or your wallpaper's accent colours (Material You). The app and the widget always use the same theme.
 
-## How the leave time works
+## How trip alerts work
+
+1. **First check.** An exact alarm fires 15 minutes before the trip's window opens. The app asks the TTC planner for itineraries leaving no earlier than the window start.
+2. **Choosing.** The best itinerary is the one that arrives earliest. If two arrive at the same time, the one that lets you leave later wins.
+3. **Leave time.** The first ride's departure, minus your walk to that stop, minus a 1-minute margin. Your walk is the median of your timed walks if you have any, otherwise the planner's estimate.
+4. **Checks before you leave.** Each check replans with fresh data and sets the next alarm itself. You get a quiet `LEAVE 08:12` first, then a heads-up `LEAVE IN 5 MIN` 5 minutes before, then `LEAVE NOW`.
+5. **Already left.** If a geofence saw you leave during the window, the alerts stop.
+
+A real alert from testing:
+
+```
+LEAVE NOW · M1 → M2
+HOME → WORK · BOARD M/S LIBERTY SQUARE 12:53 SCHED · ARRIVE 13:20 · WALK 5 MIN TIMED
+```
+
+Without the "Alarms & reminders" permission Android may deliver alerts minutes late. The app asks for it in settings.
+
+## How the leave time works for a single stop
 
 1. **Walk time.** At first the app estimates it: straight-line distance × 1.3 at walking pace. Once you've timed a walk, it uses the median of your last 10 timed walks for that place and stop. Timings under 30 s or over 30 min are thrown away.
 2. **Target bus.** The first arrival due no sooner than your walk time plus a 1-minute margin.
@@ -32,7 +55,7 @@ Real-time Tbilisi bus arrivals for Android, laid out like a station departure bo
 </p>
 
 <p>
-  <img src="docs/screenshots/settings.png" width="240" alt="Settings with saved places">
+  <img src="docs/screenshots/settings.png" width="240" alt="Settings with places and a HOME → WORK trip">
   <img src="docs/screenshots/route-picker.png" width="240" alt="Choosing routes for a favorite">
 </p>
 

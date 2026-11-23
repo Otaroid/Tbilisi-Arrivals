@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.di.Graph
+import kotlinx.coroutines.flow.first
 import otaroid.arrivals.widget.domain.model.Place
+import otaroid.arrivals.widget.domain.model.Trip
 import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
@@ -33,6 +35,7 @@ class SettingsViewModel(
     private val applicationScope: CoroutineScope,
     private val placesRepository: PlacesRepository,
     private val locationRepository: LocationRepository,
+    private val checkTripNow: (String) -> Unit,
 ) : ViewModel() {
 
     /** The name prompt and its error: screen-only, never stored. */
@@ -42,9 +45,19 @@ class SettingsViewModel(
         settingsRepository.settings,
         placesRepository.places,
         placesRepository.walkTimings,
+        placesRepository.trips,
         prompt,
-    ) { settings, places, walks, prompt ->
+    ) { settings, places, walks, trips, prompt ->
+        val names = places.associate { it.id to it.name }
         prompt.copy(
+            trips = trips.map { trip ->
+                TripUi(
+                    id = trip.id,
+                    route = "${names[trip.fromPlaceId]} → ${names[trip.toPlaceId]}",
+                    schedule = trip.days.sorted().joinToString(" ") { it.name.take(3) } +
+                        " · ${formatMinute(trip.startMinute)}–${formatMinute(trip.endMinute)}",
+                )
+            },
             refreshInterval = settings.refreshInterval,
             boardTheme = settings.boardTheme,
             updatedAtDisplay = settings.updatedAtDisplay,
@@ -77,6 +90,41 @@ class SettingsViewModel(
             SettingsAction.DismissAddPlace -> prompt.update { it.copy(newPlaceName = null) }
             SettingsAction.ConfirmAddPlace -> saveHere()
             is SettingsAction.RemovePlace -> refreshingWidget { placesRepository.remove(action.placeId) }
+            SettingsAction.StartAddTrip -> prompt.update { it.copy(tripDraft = TripDraft()) }
+            is SettingsAction.EditTrip -> prompt.update { it.copy(tripDraft = action.draft) }
+            SettingsAction.DismissTrip -> prompt.update { it.copy(tripDraft = null) }
+            SettingsAction.ConfirmTrip -> saveTrip()
+            is SettingsAction.RemoveTrip -> applicationScope.launch { placesRepository.removeTrip(action.tripId) }
+            is SettingsAction.CheckTrip -> checkTripNow(action.tripId)
+        }
+    }
+
+    /** Checks the editor's fields; a bad one keeps the editor open and says which. */
+    private fun saveTrip() {
+        val draft = prompt.value.tripDraft ?: return
+        viewModelScope.launch {
+            val places = placesRepository.places.first()
+            val from = places.getOrNull(draft.fromIndex)
+            val to = places.getOrNull(draft.toIndex)
+            val start = parseMinute(draft.start)
+            val end = parseMinute(draft.end)
+            val error = when {
+                from == null || to == null || from == to -> "PICK TWO DIFFERENT PLACES"
+                draft.days.isEmpty() -> "PICK AT LEAST ONE DAY"
+                start == null || end == null -> "TIMES ARE HH:MM"
+                end <= start -> "THE WINDOW MUST END AFTER IT STARTS"
+                else -> null
+            }
+            if (error != null) {
+                prompt.update { it.copy(tripDraft = draft.copy(error = error)) }
+                return@launch
+            }
+            prompt.update { it.copy(tripDraft = null) }
+            applicationScope.launch {
+                placesRepository.addTrip(
+                    Trip(UUID.randomUUID().toString(), from!!.id, to!!.id, draft.days, start!!, end!!),
+                )
+            }
         }
     }
 
@@ -140,8 +188,18 @@ class SettingsViewModel(
                     applicationScope = container.applicationScope,
                     placesRepository = container.placesRepository,
                     locationRepository = container.locationRepository,
+                    checkTripNow = container::checkTripNow,
                 )
             }
         }
     }
 }
+
+/** `08:05` → 485; anything else → null. */
+internal fun parseMinute(text: String): Int? {
+    val (hours, minutes) = text.trim().split(":").takeIf { it.size == 2 }?.map { it.toIntOrNull() } ?: return null
+    if (hours == null || minutes == null || hours !in 0..23 || minutes !in 0..59) return null
+    return hours * 60 + minutes
+}
+
+internal fun formatMinute(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)

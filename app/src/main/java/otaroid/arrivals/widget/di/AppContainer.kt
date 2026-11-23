@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import otaroid.arrivals.widget.trips.TripAlerts
 import otaroid.arrivals.widget.core.SystemTimeProvider
 import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.data.local.StopsFileCache
@@ -17,6 +19,9 @@ import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
 import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
+import otaroid.arrivals.widget.data.repository.DefaultTripPlannerRepository
+import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
@@ -67,6 +72,14 @@ interface AppContainer {
     val locationRepository: LocationRepository
     val resolveWalk: ResolveWalkUseCase
 
+    val planTrip: PlanTripUseCase
+
+    /** Plans [tripId] right now, schedule or not, and posts what it found. */
+    fun checkTripNow(tripId: String)
+
+    /** The whole network's stops, or empty when neither the cache nor the gateway has them. */
+    suspend fun stops(): List<Stop>
+
     /** The running `GO`, if any. Written only by the session service. */
     val leaveSession: MutableStateFlow<LeaveSession?>
     val settingsRepository: SettingsRepository
@@ -107,6 +120,18 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val leaveSession = MutableStateFlow<LeaveSession?>(null)
+
+    override val planTrip: PlanTripUseCase by lazy {
+        PlanTripUseCase(placesRepository, stopsRepository, DefaultTripPlannerRepository(api))
+    }
+
+    private val appContext = context.applicationContext
+
+    override fun checkTripNow(tripId: String) {
+        applicationScope.launch { TripAlerts.check(appContext, tripId, manual = true) }
+    }
+
+    override suspend fun stops(): List<Stop> = stopsRepository.stops().getOrNull().orEmpty()
 
     override val placesRepository: PlacesRepository by lazy { DefaultPlacesRepository(context) }
 

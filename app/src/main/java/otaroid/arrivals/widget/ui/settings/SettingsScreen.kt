@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +38,7 @@ import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.ui.main.components.BoardBar
 import otaroid.arrivals.widget.ui.main.components.LedLabel
+import otaroid.arrivals.widget.trips.TripAlerts
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.main.components.boardListPadding
 import otaroid.arrivals.widget.ui.settings.components.AboutSection
@@ -80,6 +82,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PlacesSection(state, onAction)
+            TripsSection(state, onAction)
             RefreshIntervalSection(state.refreshInterval, onAction)
             HeaderClockSection(state.updatedAtDisplay, onAction)
             BoardThemeSection(state.boardTheme, onAction)
@@ -87,6 +90,7 @@ fun SettingsScreen(
         }
     }
     state.newPlaceName?.let { PlaceNameDialog(it, onAction) }
+    state.tripDraft?.let { TripDialog(it, state.places, onAction) }
 }
 
 @Composable
@@ -152,6 +156,106 @@ private fun PlaceNameDialog(name: String, onAction: (SettingsAction) -> Unit) {
 }
 
 private const val MAX_PLACE_NAME = 16
+
+@Composable
+private fun TripsSection(state: SettingsUiState, onAction: (SettingsAction) -> Unit) {
+    val context = LocalContext.current
+    SettingsSection(
+        title = "TRIPS",
+        caption = "DURING A TRIP'S WINDOW THE APP PLANS IT ON ITS OWN — BEST STOP, BUS OR METRO, " +
+            "WITH YOUR OWN WALK TIME — AND ALERTS YOU 5 MIN BEFORE TIME TO LEAVE, THEN AT IT. " +
+            "WALKS ARE TIMED AUTOMATICALLY WHEN LOCATION IS ALLOWED ALL THE TIME.",
+    ) {
+        state.trips.forEach { trip ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text(trip.route, style = ArrivalsTheme.styles.arrivalStrong)
+                    Text(trip.schedule, style = ArrivalsTheme.styles.caption)
+                }
+                TextButton(onClick = { onAction(SettingsAction.CheckTrip(trip.id)) }) { LedLabel("CHECK") }
+                TextButton(onClick = { onAction(SettingsAction.RemoveTrip(trip.id)) }) { LedLabel("✕") }
+            }
+        }
+        if (state.places.size >= 2) {
+            TextButton(onClick = { onAction(SettingsAction.StartAddTrip) }) { LedLabel("+ ADD TRIP") }
+        } else {
+            Text("SAVE TWO PLACES FIRST", style = ArrivalsTheme.styles.caption)
+        }
+        // Without it Android may fire the alert minutes late — too late for a 5-minute warning.
+        if (state.trips.isNotEmpty() && !TripAlerts.canAlarmExactly(context) &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+        ) {
+            TextButton(onClick = {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData(android.net.Uri.parse("package:${context.packageName}")),
+                )
+            }) { LedLabel("ALLOW ON-TIME ALERTS") }
+        }
+    }
+}
+
+/** From, to, days and the window — taps cycle the places, the times are typed. */
+@Composable
+private fun TripDialog(draft: TripDraft, places: List<PlaceUi>, onAction: (SettingsAction) -> Unit) {
+    fun edit(change: TripDraft) = onAction(SettingsAction.EditTrip(change.copy(error = null)))
+    AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissTrip) },
+        containerColor = BoardColors.Panel,
+        title = { Text("NEW TRIP", style = ArrivalsTheme.styles.stopName) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { edit(draft.copy(fromIndex = (draft.fromIndex + 1) % places.size)) }) {
+                    LedLabel("FROM: ${places.getOrNull(draft.fromIndex)?.name} ▸")
+                }
+                TextButton(onClick = { edit(draft.copy(toIndex = (draft.toIndex + 1) % places.size)) }) {
+                    LedLabel("TO: ${places.getOrNull(draft.toIndex)?.name} ▸")
+                }
+                Row {
+                    java.time.DayOfWeek.entries.forEach { day ->
+                        val on = day in draft.days
+                        Text(
+                            day.name.take(2),
+                            style = ArrivalsTheme.styles.arrivalStrong,
+                            color = if (on) ArrivalsTheme.palette.text else ArrivalsTheme.palette.dim,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { edit(draft.copy(days = if (on) draft.days - day else draft.days + day)) }
+                                .padding(vertical = 10.dp),
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TimeField("LEAVE FROM", draft.start, Modifier.weight(1f)) { edit(draft.copy(start = it)) }
+                    TimeField("UNTIL", draft.end, Modifier.weight(1f)) { edit(draft.copy(end = it)) }
+                }
+                draft.error?.let { Text(it, style = ArrivalsTheme.styles.caption, color = BoardColors.Alert) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAction(SettingsAction.ConfirmTrip) }) { LedLabel("SAVE") } },
+        dismissButton = { TextButton(onClick = { onAction(SettingsAction.DismissTrip) }) { LedLabel("CANCEL") } },
+    )
+}
+
+@Composable
+private fun TimeField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.take(5)) },
+        singleLine = true,
+        label = { Text(label, style = ArrivalsTheme.styles.caption) },
+        textStyle = ArrivalsTheme.styles.stopName,
+        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = ArrivalsTheme.palette.text,
+            unfocusedTextColor = ArrivalsTheme.palette.text,
+            cursorColor = ArrivalsTheme.palette.text,
+            focusedBorderColor = ArrivalsTheme.palette.text,
+            unfocusedBorderColor = ArrivalsTheme.palette.dim,
+        ),
+        modifier = modifier,
+    )
+}
 
 @Composable
 private fun RefreshIntervalSection(

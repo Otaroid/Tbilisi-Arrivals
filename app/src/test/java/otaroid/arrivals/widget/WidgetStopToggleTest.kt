@@ -192,6 +192,13 @@ class WidgetStopToggleTest {
         override suspend fun add(place: Place) = Unit
         override suspend fun remove(placeId: String) = Unit
         override suspend fun recordWalk(placeId: String, stopId: String, seconds: Int) = Unit
+        override val trips = MutableStateFlow<List<otaroid.arrivals.widget.domain.model.Trip>>(emptyList())
+        override val departure = MutableStateFlow<otaroid.arrivals.widget.domain.repository.Departure?>(null)
+        override val watchedStopIds = MutableStateFlow<Set<String>>(emptySet())
+        override suspend fun addTrip(trip: otaroid.arrivals.widget.domain.model.Trip) = Unit
+        override suspend fun removeTrip(tripId: String) = Unit
+        override suspend fun setDeparture(departure: otaroid.arrivals.widget.domain.repository.Departure?) = Unit
+        override suspend fun watchStop(stopId: String) = Unit
     }
 
     private class FakeFavoritesRepository : FavoritesRepository {
