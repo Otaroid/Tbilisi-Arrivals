@@ -27,12 +27,13 @@ private const val BOARD_ZOOM = 16.0
 
 /**
  * Big enough for the bus inside it to be a bus rather than a smudge, and to be hit with a
- * thumb — a stop the rider has not starred yet is one they are still deciding about.
+ * thumb — a stop the rider has not starred yet is one they are still deciding about. Also sized
+ * to sit over the bus-stop glyph OSM's standard style bakes into its tiles.
  */
-private val PinDiameter = 20.dp
+private val PinDiameter = 24.dp
 
 /** The tapped stop, larger — the popup names it, this is which pin it is. */
-private val SelectedPinDiameter = 28.dp
+private val SelectedPinDiameter = 32.dp
 
 /**
  * The seam between the board and the `:map` module: the map knows nothing about stops or

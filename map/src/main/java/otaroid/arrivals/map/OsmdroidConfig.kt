@@ -19,8 +19,8 @@ private const val CACHE_DIR = "osmdroid"
  */
 private const val TILE_MEMORY_OVERSHOOT: Short = 16
 
-/** CARTO answers from four hosts, so more than the stock two fetches are worth having. */
-private const val TILE_DOWNLOAD_THREADS: Short = 4
+/** openstreetmap.org's tile usage policy allows at most two connections per client. */
+private const val TILE_DOWNLOAD_THREADS: Short = 2
 
 /**
  * Tbilisi at the zooms this map uses is tens of megabytes, and this lives in the host's
