@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -17,14 +18,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import otaroid.arrivals.widget.di.Graph
 import otaroid.arrivals.widget.domain.model.BoardTheme
+import otaroid.arrivals.widget.ui.ask.AskRoute
 import otaroid.arrivals.widget.ui.main.MainRoute
+import otaroid.arrivals.widget.session.LeaveSessionService
 import otaroid.arrivals.widget.ui.map.MapRoute
+import otaroid.arrivals.widget.ui.session.LeaveSessionDialog
 import otaroid.arrivals.widget.ui.settings.SettingsRoute
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.theme.paletteIn
 
-private enum class AppScreen { BOARD, MAP, SETTINGS }
+private enum class AppScreen { BOARD, MAP, SETTINGS, ASK }
 
 /**
  * Owns the one piece of state above both screens: the board colour. Read here rather than
@@ -45,9 +49,37 @@ fun AppRoot() {
 
     ArrivalsTheme(palette = palette) {
         Box(Modifier.fillMaxSize().background(BoardColors.Black)) {
-            if (theme != null) Navigation()
+            if (theme != null) {
+                Navigation()
+                LeaveSessionOverlay()
+            }
         }
     }
+}
+
+/** The running `GO`, over whichever screen is up, until the rider hides it. */
+@Composable
+private fun LeaveSessionOverlay() {
+    val context = LocalContext.current
+    val session by Graph.current.leaveSession.collectAsStateWithLifecycle()
+    var hiddenSession by rememberSaveable { mutableStateOf<Long?>(null) }
+    val current = session?.takeIf { it.startedAtMillis != hiddenSession } ?: return
+    // Asked from here, while the dialog is up: AICore refuses an app in the background, so the
+    // service polling behind the notification could never ask for itself. One ask per poll.
+    val guess by produceState<Long?>(null, current.startedAtMillis, current.fetchedAtMillis) {
+        val container = Graph.current
+        value = current.trackedBus?.let { bus ->
+            container.secondOpinion(bus, current.trailOf(bus), container.timeProvider.nowMillis())
+        }
+    }
+    LeaveSessionDialog(
+        session = current,
+        guessMillis = guess,
+        onWalk = { LeaveSessionService.send(context, LeaveSessionService.ACTION_WALK) },
+        onArrived = { LeaveSessionService.send(context, LeaveSessionService.ACTION_ARRIVED) },
+        onCancel = { LeaveSessionService.send(context, LeaveSessionService.ACTION_CANCEL) },
+        onHide = { hiddenSession = current.startedAtMillis },
+    )
 }
 
 /**
@@ -65,6 +97,7 @@ private fun Navigation() {
             MainRoute(
                 onOpenMap = { screen = AppScreen.MAP },
                 onOpenSettings = { screen = AppScreen.SETTINGS },
+                onOpenAsk = { screen = AppScreen.ASK },
             )
         }
 
@@ -76,6 +109,11 @@ private fun Navigation() {
         AppScreen.SETTINGS -> screenState.SaveableStateProvider(AppScreen.SETTINGS.name) {
             BackHandler { screen = AppScreen.BOARD }
             SettingsRoute(onBack = { screen = AppScreen.BOARD })
+        }
+
+        AppScreen.ASK -> screenState.SaveableStateProvider(AppScreen.ASK.name) {
+            BackHandler { screen = AppScreen.BOARD }
+            AskRoute(onBack = { screen = AppScreen.BOARD })
         }
     }
 }

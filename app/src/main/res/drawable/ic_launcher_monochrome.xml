@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The launcher icon: a round arrivals board. An amber bezel with three departure rows inside it —
+  a route badge on the left, a minutes readout on the right, ragged right the way a real board is
+  because the next bus is the long one. The top row is lit and the two below it dim, which is the
+  app's one visual rule (lit for what matters, dim for what the eye should skip) at 48dp.
+
+  Geometry is fixed by the adaptive-icon mask, not by taste. The 108x108 viewport is masked to the
+  centre 72dp, so only radius 36 from (54,54) is ever drawn and only radius 33 is guaranteed
+  visible. The bezel sits at radius 30 — outer edge 31.75 under a 3.5 stroke — so a black margin
+  always separates it from the mask edge, and the rows are held well inside its *inner* edge
+  (28.25): the block spans x 36..72 and y 40..68, whose worst corners are the top row's right end
+  (72,40) and the bottom row's left end (36,68), both 22.8 from centre. Roughly five units of
+  clear black on the diagonal is what keeps the rows from reading as if they touch the rim.
+
+  This is the colour layer only. `ic_launcher_monochrome` carries the themed one, because it is
+  drawn under rules this file cannot meet — one tint, at the size of a list glyph, where these
+  rows blur into an empty ring. Do not point `<monochrome>` back at this drawable.
+
+  Corners are square, like `ic_bus_pin` and like board type. No rounding anywhere. The colours are
+  the amber pair and stay amber whatever theme the rider picks — an icon is baked into the
+  launcher's own cache and cannot follow a setting, so it carries the app's default identity.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Bezel: the display's rim, and the only thing that keeps the icon reading as round when a
+         launcher masks to a squircle instead of a circle. -->
+    <path
+        android:pathData="M54,54 m0,-30 a30,30 0 1,0 0,60 a30,30 0 1,0 0,-60"
+        android:strokeColor="@color/board_amber"
+        android:strokeWidth="3.5" />
+
+    <!-- Row 1 — the imminent arrival, lit: badge, then the longest readout. -->
+    <path
+        android:fillColor="@color/board_amber"
+        android:pathData="M36,40h10v6h-10z M50,40h22v6h-22z" />
+
+    <!-- Rows 2 and 3 — later arrivals, dim, each readout shorter than the one above it. -->
+    <path
+        android:fillColor="@color/board_amber_dim"
+        android:pathData="M36,51h10v6h-10z M50,51h16v6h-16z M36,62h10v6h-10z M50,62h9v6h-9z" />
+</vector>

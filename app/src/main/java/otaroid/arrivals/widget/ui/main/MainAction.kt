@@ -10,6 +10,12 @@ sealed interface MainAction {
     /** Reloads whichever tab is showing. */
     data object Refresh : MainAction
 
+    /**
+     * Sent every few seconds while the board is on screen: reloads the showing tab's arrivals,
+     * quietly, once they are a minute old.
+     */
+    data object RefreshIfStale : MainAction
+
     /** The location permission prompt closed — reload nearby with whatever we now have. */
     data object LocationPermissionResolved : MainAction
 

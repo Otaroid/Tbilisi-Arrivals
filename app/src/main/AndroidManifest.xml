@@ -7,6 +7,13 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Widget refresh runs in a background worker; needs background location to pick the nearest favorite. -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- The rider-started GO countdown: an ongoing notification backed by a foreground service. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Trip alerts: one alarm per commute window, re-armed after a reboot. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".ArrivalsApp"
@@ -42,6 +49,34 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/arrivals_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".trips.TripAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".trips.WalkGeofenceReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".RearmTripsReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- specialUse: shortService stops after ~3 minutes, too short for a 20-minute countdown. -->
+        <service
+            android:name=".session.LeaveSessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Rider-started countdown to leave for a bus, then a walk stopwatch" />
+        </service>
     </application>
 
 </manifest>

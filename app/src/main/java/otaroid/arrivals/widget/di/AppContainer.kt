@@ -4,8 +4,12 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import otaroid.arrivals.widget.trips.TripAlerts
 import otaroid.arrivals.widget.core.SystemTimeProvider
 import otaroid.arrivals.widget.core.TimeProvider
+import otaroid.arrivals.widget.data.ai.GeminiNanoAssistant
 import otaroid.arrivals.widget.data.local.StopsFileCache
 import otaroid.arrivals.widget.data.location.FusedLocationRepository
 import otaroid.arrivals.widget.data.remote.KtorTtcApi
@@ -13,26 +17,37 @@ import otaroid.arrivals.widget.data.remote.TtcApi
 import otaroid.arrivals.widget.data.remote.createTtcHttpClient
 import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
+import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
+import otaroid.arrivals.widget.data.repository.DefaultTripPlannerRepository
+import otaroid.arrivals.widget.domain.model.Stop
+import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
+import otaroid.arrivals.widget.domain.repository.AssistantRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSelectionRepository
 import otaroid.arrivals.widget.domain.repository.WidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.usecase.AdvanceWidgetStopUseCase
+import otaroid.arrivals.widget.domain.usecase.AskTripUseCase
 import otaroid.arrivals.widget.domain.usecase.BuildWidgetSnapshotUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadMapStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
+import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 import otaroid.arrivals.widget.domain.widget.WidgetUpdater
+import otaroid.arrivals.widget.session.LeaveSession
 import otaroid.arrivals.widget.widget.GlanceWidgetUpdater
 import otaroid.arrivals.widget.widget.WorkManagerWidgetRefreshScheduler
 
@@ -58,6 +73,26 @@ interface AppContainer {
 
     val timeProvider: TimeProvider
     val favoritesRepository: FavoritesRepository
+    val placesRepository: PlacesRepository
+    val locationRepository: LocationRepository
+    val resolveWalk: ResolveWalkUseCase
+
+    val planTrip: PlanTripUseCase
+
+    /** Gemini Nano, on the phone. Foreground only — never from the widget, worker or a service. */
+    val assistant: AssistantRepository
+    val askTrip: AskTripUseCase
+    val summarizeBoard: SummarizeBoardUseCase
+    val secondOpinion: SecondOpinionUseCase
+
+    /** Plans [tripId] right now, schedule or not, and posts what it found. */
+    fun checkTripNow(tripId: String)
+
+    /** The whole network's stops, or empty when neither the cache nor the gateway has them. */
+    suspend fun stops(): List<Stop>
+
+    /** The running `GO`, if any. Written only by the session service. */
+    val leaveSession: MutableStateFlow<LeaveSession?>
     val settingsRepository: SettingsRepository
     val snapshotRepository: WidgetSnapshotRepository
     val widgetSelectionRepository: WidgetSelectionRepository
@@ -87,12 +122,44 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     private val arrivalsRepository: ArrivalsRepository by lazy { DefaultArrivalsRepository(api) }
 
-    private val locationRepository: LocationRepository by lazy { FusedLocationRepository(context) }
+    override val locationRepository: LocationRepository by lazy { FusedLocationRepository(context) }
 
     override fun prewarmStops() = stopsRepository.prewarm()
 
     override val favoritesRepository: FavoritesRepository by lazy {
         DefaultFavoritesRepository(context)
+    }
+
+    override val leaveSession = MutableStateFlow<LeaveSession?>(null)
+
+    private val tripPlanner by lazy { DefaultTripPlannerRepository(api) }
+
+    override val planTrip: PlanTripUseCase by lazy {
+        PlanTripUseCase(placesRepository, stopsRepository, tripPlanner)
+    }
+
+    override val assistant: AssistantRepository by lazy { GeminiNanoAssistant(applicationScope) }
+
+    override val askTrip: AskTripUseCase by lazy {
+        AskTripUseCase(assistant, placesRepository, stopsRepository, locationRepository, tripPlanner, timeProvider)
+    }
+
+    override val summarizeBoard: SummarizeBoardUseCase by lazy { SummarizeBoardUseCase(assistant) }
+
+    override val secondOpinion: SecondOpinionUseCase by lazy { SecondOpinionUseCase(assistant) }
+
+    private val appContext = context.applicationContext
+
+    override fun checkTripNow(tripId: String) {
+        applicationScope.launch { TripAlerts.check(appContext, tripId, manual = true) }
+    }
+
+    override suspend fun stops(): List<Stop> = stopsRepository.stops().getOrNull().orEmpty()
+
+    override val placesRepository: PlacesRepository by lazy { DefaultPlacesRepository(context) }
+
+    override val resolveWalk: ResolveWalkUseCase by lazy {
+        ResolveWalkUseCase(placesRepository, stopsRepository)
     }
 
     override val settingsRepository: SettingsRepository by lazy {
@@ -139,6 +206,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             stopsRepository = stopsRepository,
             locationRepository = locationRepository,
             loadArrivals = loadArrivals,
+            placesRepository = placesRepository,
+            resolveWalk = resolveWalk,
             timeProvider = timeProvider,
         )
     }

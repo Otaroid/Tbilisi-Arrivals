@@ -27,6 +27,7 @@ import otaroid.arrivals.widget.domain.model.RefreshInterval
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
+import otaroid.arrivals.widget.domain.repository.AssistantRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
@@ -34,6 +35,7 @@ import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
 import otaroid.arrivals.widget.domain.widget.WidgetRefreshScheduler
 import otaroid.arrivals.widget.ui.main.BoardTab
@@ -105,6 +107,32 @@ class RefreshStatusTest {
         assertNull(viewModel.state.value.nearbyStatus.updatedAt)
     }
 
+    @Test
+    fun `an open board reloads itself quietly once its arrivals are a minute old`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(MainAction.LocationPermissionResolved)
+        advanceUntilIdle()
+        val loadsBefore = arrivalsRepository.loads
+
+        now = LOAD_TIME + 59_000L
+        viewModel.onAction(MainAction.RefreshIfStale)
+        advanceUntilIdle()
+        assertEquals(loadsBefore, arrivalsRepository.loads)
+
+        arrivalsRepository.gate = CompletableDeferred()
+        now = LOAD_TIME + 60_000L
+        viewModel.onAction(MainAction.RefreshIfStale)
+        advanceUntilIdle()
+        // Mid-load, but no spinner: and a second tick does not restart it.
+        assertFalse(viewModel.state.value.nearbyStatus.isRefreshing)
+        viewModel.onAction(MainAction.RefreshIfStale)
+        arrivalsRepository.gate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(loadsBefore + 1, arrivalsRepository.loads)
+        assertEquals(LOAD_TIME + 60_000L, viewModel.state.value.nearbyStatus.updatedAt)
+    }
+
     private fun viewModel() = MainViewModel(
         favoritesRepository = favoritesRepository,
         loadNearbyStops = LoadNearbyStopsUseCase(FakeLocationRepository(), stopsRepository),
@@ -119,7 +147,16 @@ class RefreshStatusTest {
         ),
         settingsRepository = FakeSettingsRepository(),
         timeProvider = TimeProvider { now },
+        assistant = NoAssistant,
+        summarizeBoard = SummarizeBoardUseCase(NoAssistant),
     )
+
+    /** A phone without Gemini Nano: no ask row, no summary line. */
+    private object NoAssistant : AssistantRepository {
+        override suspend fun isSupported() = false
+
+        override suspend fun ask(prompt: String, maxOutputTokens: Int): String? = null
+    }
 
     private class FakeFavoritesRepository : FavoritesRepository {
         override val favorites = MutableStateFlow<List<FavoriteStop>>(emptyList())
@@ -141,11 +178,14 @@ class RefreshStatusTest {
     private class FakeArrivalsRepository : ArrivalsRepository {
         /** Held open to keep a board mid-load. */
         var gate: CompletableDeferred<Unit>? = null
+        var loads = 0
+            private set
 
         override suspend fun arrivals(
             stopId: String,
             forceRefresh: Boolean,
         ): Result<List<Arrival>> {
+            loads++
             gate?.await()
             return Result.success(
                 listOf(Arrival(stopId, "SOMEWHERE", isRealtime = true, waitMinutes = 3)),

@@ -3,6 +3,7 @@ package otaroid.arrivals.widget.data.local.entity
 import kotlinx.serialization.Serializable
 import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
+import otaroid.arrivals.widget.domain.model.LeaveAt
 import otaroid.arrivals.widget.domain.model.StopBoard
 import otaroid.arrivals.widget.domain.model.WidgetSnapshot
 
@@ -20,6 +21,14 @@ data class StopBoardEntity(
     /** null = the fetch failed; an empty list = no upcoming arrivals. */
     val arrivals: List<ArrivalEntity>? = null,
     val distanceMeters: Double? = null,
+    val leave: LeaveAtEntity? = null,
+)
+
+@Serializable
+data class LeaveAtEntity(
+    val atMillis: Long,
+    val routeName: String,
+    val realtime: Boolean = false,
 )
 
 @Serializable
@@ -47,6 +56,7 @@ private fun StopBoardEntity.toDomain(): StopBoard = StopBoard(
     arrivals = arrivals?.map(ArrivalEntity::toDomain)?.let(ArrivalsState::Ready)
         ?: ArrivalsState.Unavailable,
     distanceMeters = distanceMeters,
+    leave = leave?.let { LeaveAt(it.atMillis, it.routeName, it.realtime) },
 )
 
 private fun StopBoard.toEntity(): StopBoardEntity = StopBoardEntity(
@@ -55,6 +65,7 @@ private fun StopBoard.toEntity(): StopBoardEntity = StopBoardEntity(
     name = name,
     arrivals = (arrivals as? ArrivalsState.Ready)?.arrivals?.map(Arrival::toEntity),
     distanceMeters = distanceMeters,
+    leave = leave?.let { LeaveAtEntity(it.atMillis, it.routeName, it.isRealtime) },
 )
 
 private fun ArrivalEntity.toDomain(): Arrival = Arrival(

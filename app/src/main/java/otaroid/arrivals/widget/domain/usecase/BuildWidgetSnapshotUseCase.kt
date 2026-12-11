@@ -4,13 +4,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.domain.distanceTo
+import otaroid.arrivals.widget.domain.leavePlan
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.FavoriteStop
+import otaroid.arrivals.widget.domain.model.LeaveAt
 import otaroid.arrivals.widget.domain.model.StopBoard
 import otaroid.arrivals.widget.domain.model.WidgetSnapshot
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
+import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 
 /**
@@ -22,11 +25,28 @@ class BuildWidgetSnapshotUseCase(
     private val stopsRepository: StopsRepository,
     private val locationRepository: LocationRepository,
     private val loadArrivals: LoadArrivalsUseCase,
+    private val placesRepository: PlacesRepository,
+    private val resolveWalk: ResolveWalkUseCase,
     private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(): WidgetSnapshot {
-        val targets = selectTargets(favoritesRepository.favorites.first())
-        return WidgetSnapshot(updatedAt = timeProvider.nowMillis(), boards = boardsFor(targets))
+        val favorites = favoritesRepository.favorites.first()
+        // Nothing to rank with one favorite and nowhere to leave from without places, so this
+        // refresh — which runs every 15 minutes — skips asking for a fix when neither applies.
+        val needsFix = favorites.size > 1 || placesRepository.places.first().isNotEmpty()
+        val fix = if (needsFix) locationRepository.currentCoordinates() else null
+        val targets = selectTargets(favorites, fix)
+        val now = timeProvider.nowMillis()
+        val boards = boardsFor(targets).map { it.copy(leave = leaveAt(it, fix, now)) }
+        return WidgetSnapshot(updatedAt = now, boards = boards)
+    }
+
+    /** Only from a saved place: a leave time from a street corner is a guess no one asked for. */
+    private suspend fun leaveAt(board: StopBoard, fix: Coordinates?, now: Long): LeaveAt? {
+        val arrivals = (board.arrivals as? ArrivalsState.Ready)?.arrivals ?: return null
+        val walk = resolveWalk(fix, board.stopId)?.takeIf { it.place != null } ?: return null
+        val plan = leavePlan(arrivals, walk.seconds) ?: return null
+        return LeaveAt(now + plan.leaveInSeconds * 1_000L, plan.target.routeName, plan.target.isRealtime)
     }
 
     /**
@@ -35,11 +55,9 @@ class BuildWidgetSnapshotUseCase(
      * widget's toggle moves between. Without a fix there is nothing to rank by, so every
      * favorite goes on with no distance.
      */
-    private suspend fun selectTargets(favorites: List<FavoriteStop>): List<Target> {
-        // Nothing to choose between with one favorite, so this refresh — which runs every
-        // 15 minutes — skips asking for a fix at all.
+    private suspend fun selectTargets(favorites: List<FavoriteStop>, fix: Coordinates?): List<Target> {
         if (favorites.size <= 1) return favorites.map(::Target)
-        val origin = locationRepository.currentCoordinates() ?: return favorites.map(::Target)
+        val origin = fix ?: return favorites.map(::Target)
         return nearestTargets(favorites, origin).ifEmpty { favorites.map(::Target) }
     }
 

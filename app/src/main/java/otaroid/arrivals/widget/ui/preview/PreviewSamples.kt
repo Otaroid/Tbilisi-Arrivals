@@ -183,3 +183,56 @@ internal val SampleWidgetSnapshot = WidgetSnapshot(
         ),
     ),
 )
+
+/** A `GO` from home, before the rider has left: a timed walk, a target bus and its fallback. */
+internal val SampleLeaveSession = otaroid.arrivals.widget.session.LeaveSession(
+    stopId = SampleStop.id,
+    stopName = SampleStop.name,
+    walk = otaroid.arrivals.widget.domain.usecase.Walk(
+        seconds = 180,
+        place = otaroid.arrivals.widget.domain.model.Place("home", "HOME", SampleStop.coordinates),
+        isLearned = true,
+    ),
+    arrivals = ArrivalsState.Ready(SampleArrivals),
+    fetchedAtMillis = SampleUpdatedAt,
+    startedAtMillis = SampleUpdatedAt,
+)
+
+/** Gemini Nano's line over the favorites board. */
+internal const val SampleBoardSummary = "306 FROM FREEDOM SQUARE IN 4 MIN IS YOUR BEST BET"
+
+/** A typed request read and planned: two ways to Vake Park, arriving by 09:00. */
+internal val SampleAskState = otaroid.arrivals.widget.ui.ask.AskUiState(
+    query = "vake park by 9",
+    result = otaroid.arrivals.widget.domain.usecase.AskedTrip.Planned(
+        destination = VakePark.name,
+        query = otaroid.arrivals.widget.domain.usecase.TripQuery(
+            destination = "Vake Park",
+            atMillis = SampleUpdatedAt + 40 * 60_000L,
+            arriveBy = true,
+        ),
+        itineraries = listOf(0L, 6L).map { offset ->
+            val start = SampleUpdatedAt + offset * 60_000L
+            otaroid.arrivals.widget.domain.model.Itinerary(
+                startMillis = start,
+                endMillis = start + 31 * 60_000L,
+                legs = listOf(
+                    sampleLeg("WALK", null, "Home", start, 4),
+                    sampleLeg("BUS", "306", SampleStop.name, start + 4 * 60_000L, 22),
+                    sampleLeg("WALK", null, VakePark.name, start + 26 * 60_000L, 5),
+                ),
+            )
+        },
+    ),
+)
+
+private fun sampleLeg(mode: String, route: String?, from: String, start: Long, minutes: Int) =
+    otaroid.arrivals.widget.domain.model.Leg(
+        mode = mode,
+        routeName = route,
+        fromName = from,
+        from = SampleStop.coordinates,
+        startMillis = start,
+        endMillis = start + minutes * 60_000L,
+        isRealtime = route != null,
+    )
