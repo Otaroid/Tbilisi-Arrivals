@@ -22,6 +22,7 @@ class ArrivalsApp : Application() {
  * Trip alarms and walk fences follow what they are built from — places, trips, favorites, the
  * stops plans have boarded at — so any change to those re-arms both. The first emission also
  * covers a fresh process, which is how a lost alarm or fence (an update, a force-stop) comes back.
+ * The same changes are when a new (place, favorite) walk needs routing, and a failed one retries.
  */
 private fun keepTripsArmed(context: Context) {
     val container = Graph.current
@@ -36,6 +37,7 @@ private fun keepTripsArmed(context: Context) {
             .collect {
                 TripAlerts.scheduleAll(context)
                 WalkGeofences.register(context)
+                container.refreshRoutedWalks()
             }
     }
 }
