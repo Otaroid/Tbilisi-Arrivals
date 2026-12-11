@@ -51,6 +51,7 @@ import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.RefreshRoutedWalksUseCase
 import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.TrackBusesUseCase
 import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
 import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
@@ -88,6 +89,8 @@ interface AppContainer {
 
     /** Route structure and live buses for the tracker screen; cached per process. */
     val busTracker: BusTrackerRepository
+
+    val trackBuses: TrackBusesUseCase
 
     /** Fills in OSM-routed walks. App scope only — never the widget worker or alarms. */
     val refreshRoutedWalks: RefreshRoutedWalksUseCase
@@ -190,6 +193,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val busTracker: BusTrackerRepository by lazy { DefaultBusTrackerRepository(api) }
+
+    override val trackBuses: TrackBusesUseCase by lazy { TrackBusesUseCase(busTracker, arrivalsRepository) }
 
     override val refreshRoutedWalks: RefreshRoutedWalksUseCase by lazy {
         RefreshRoutedWalksUseCase(placesRepository, favoritesRepository, stopsRepository, OsmWalkRouterRepository(osmApi))
