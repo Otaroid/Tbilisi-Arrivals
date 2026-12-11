@@ -25,6 +25,7 @@ import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
 import otaroid.arrivals.widget.data.repository.DefaultTripPlannerRepository
+import otaroid.arrivals.widget.data.repository.NominatimGeocoderRepository
 import otaroid.arrivals.widget.data.repository.OsmWalkRouterRepository
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
@@ -154,7 +155,15 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val assistant: AssistantRepository by lazy { GeminiNanoAssistant(applicationScope) }
 
     override val askTrip: AskTripUseCase by lazy {
-        AskTripUseCase(assistant, placesRepository, stopsRepository, locationRepository, tripPlanner, timeProvider)
+        AskTripUseCase(
+            assistant,
+            placesRepository,
+            stopsRepository,
+            NominatimGeocoderRepository(osmApi),
+            locationRepository,
+            tripPlanner,
+            timeProvider,
+        )
     }
 
     override val summarizeBoard: SummarizeBoardUseCase by lazy { SummarizeBoardUseCase(assistant) }
