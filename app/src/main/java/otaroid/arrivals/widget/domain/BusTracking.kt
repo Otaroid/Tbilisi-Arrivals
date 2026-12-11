@@ -63,7 +63,14 @@ fun approachingBuses(
         val target = (next until pattern.stops.size).firstOrNull { pattern.stops[it].id == stopId }
             ?: return@mapNotNull null
         val measure = measured.getOrPut(pattern.suffix) { PathMeasure(pattern) }
-        val busOffset = measure.along(position.coordinates, from = if (next == 0) 0.0 else measure.stopOffsets[next - 1])
+        // The bus is between its last stop and its next one by definition, so it is only looked
+        // for there: on a route that doubles back along the same street, GPS drift would
+        // otherwise put it on the later pass, past the rider's stop.
+        val busOffset = measure.along(
+            position.coordinates,
+            from = if (next == 0) 0.0 else measure.stopOffsets[next - 1],
+            to = measure.stopOffsets[next],
+        )
         ApproachingBus(
             vehicleId = position.vehicleId,
             coordinates = position.coordinates,
@@ -94,11 +101,11 @@ private class PathMeasure(pattern: RoutePattern) {
     }
 
     /**
-     * Where [point] falls along the path, at or after [from] metres: the nearest point on the part
-     * of the path from there on. Flat geometry, longitude scaled once for the latitude — over a
+     * Where [point] falls along the path between [from] and [to] metres: the nearest point on
+     * that part of the path. Flat geometry, longitude scaled once for the latitude — over a
      * city that is metres of error against a great circle, and it is only ever compared locally.
      */
-    fun along(point: Coordinates, from: Double): Double {
+    fun along(point: Coordinates, from: Double, to: Double = Double.MAX_VALUE): Double {
         if (path.size < 2) return from
         val lonScale = cos(Math.toRadians(point.latitude))
         var best = from
@@ -106,7 +113,7 @@ private class PathMeasure(pattern: RoutePattern) {
         for (i in 0 until path.size - 1) {
             val start = vertexOffsets[i]
             val end = vertexOffsets[i + 1]
-            if (end < from || end <= start) continue
+            if (end < from || start > to || end <= start) continue
             val ax = path[i].longitude * lonScale
             val ay = path[i].latitude
             val dx = path[i + 1].longitude * lonScale - ax
@@ -114,9 +121,10 @@ private class PathMeasure(pattern: RoutePattern) {
             val px = point.longitude * lonScale - ax
             val py = point.latitude - ay
             val t = ((px * dx + py * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0)
-            // Only the stretch of this segment at or after [from] is a candidate.
+            // Only the stretch of this segment between [from] and [to] is a candidate.
             val tMin = ((from - start) / (end - start)).coerceIn(0.0, 1.0)
-            val clamped = max(t, tMin)
+            val tMax = ((to - start) / (end - start)).coerceIn(tMin, 1.0)
+            val clamped = t.coerceIn(tMin, tMax)
             val ex = px - dx * clamped
             val ey = py - dy * clamped
             val distance = ex * ex + ey * ey

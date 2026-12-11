@@ -69,7 +69,10 @@ fun TrackMap(
     }
     // The farthest bus is the last one; with none, the route's start shows which way it comes from.
     val far = buses.lastOrNull()?.coordinates ?: route?.patterns?.firstOrNull()?.stops?.firstOrNull()?.coordinates
-    val frame = remember(stop, far) { far?.let { frameOf(stop.coordinates, it) } }
+    // Refit only when which buses are tracked changes, not each time they move: a poll every
+    // 15 s must not yank the camera out of a pinch the rider made.
+    val trackedIds = buses.map { it.vehicleId }
+    val frame = remember(stop, route?.routeId, trackedIds) { far?.let { frameOf(stop.coordinates, it) } }
 
     OpenStreetMap(
         camera = stop.coordinates.toMap(),

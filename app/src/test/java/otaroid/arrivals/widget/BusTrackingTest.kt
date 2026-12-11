@@ -71,6 +71,23 @@ class BusTrackingTest {
         assertTrue(bus.metersAway.toString(), bus.metersAway in 245..255)
     }
 
+    @Test fun `drift toward the return pass does not snap the bus ahead`() {
+        // Out a → b → c, turn, back d → e along the same street 5 m north; the rider waits at d.
+        val a = stop("a", east = 0.0)
+        val b = stop("b", east = 200.0)
+        val c = stop("c", east = 400.0)
+        val d = Stop("d", "d", "d", at(200.0, north = 5.0))
+        val e = Stop("e", "e", "e", at(0.0, north = 5.0))
+        val outAndBack = route(RoutePattern("0:01", listOf(a, b, c, d, e), listOf(a, b, c, d, e).map { it.coordinates }))
+        // Outbound towards b, but GPS puts it nearer the return lane.
+        val drifted = VehiclePosition("v1", at(150.0, north = 4.0), "b", "0:01")
+
+        val bus = approachingBuses(outAndBack, listOf(drifted), "d").single()
+
+        assertEquals(3, bus.stopsAway)
+        assertTrue(bus.metersAway.toString(), bus.metersAway in 440..460)
+    }
+
     @Test fun `off-route bus still measures forward`() {
         val drifted = bus("v1", east = 300.0, next = "s2", north = 80.0)
         val bus = approachingBuses(route, listOf(drifted), "s3").single()
