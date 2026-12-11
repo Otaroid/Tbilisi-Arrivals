@@ -96,6 +96,21 @@ class RoutedWalksTest {
         assertEquals(expected, resolveWalk(Origin, "A"))
     }
 
+    @Test fun `moved stop reads estimate until rerouted`() = runTest {
+        val oldSpot = stopAt("A", metersEast = 100.0).coordinates
+        places.routedWalks.value = mapOf(walkKey("P", "A") to RoutedWalk(120, oldSpot))
+
+        assertEquals(WalkSource.EST, resolveWalk(Origin, "A")!!.source)
+    }
+
+    @Test fun `refresh survives a failing store`() = runTest {
+        favorite(stopA)
+        router.seconds = mapOf(stopA.coordinates to 300)
+        places.failWrites = true
+
+        refresh()
+    }
+
     @Test fun `away from places is estimate`() = runTest {
         val away = stopAt("X", metersEast = 3_000.0).coordinates
         places.routedWalks.value = mapOf(walkKey("P", "A") to RoutedWalk(500, stopA.coordinates))
@@ -142,7 +157,9 @@ class RoutedWalksTest {
         override suspend fun add(place: Place) = Unit
         override suspend fun remove(placeId: String) = Unit
         override suspend fun recordWalk(placeId: String, stopId: String, seconds: Int) = Unit
+        var failWrites = false
         override suspend fun saveRoutedWalk(placeId: String, stopId: String, walk: RoutedWalk) {
+            if (failWrites) throw java.io.IOException("disk full")
             routedWalks.update { it + (walkKey(placeId, stopId) to walk) }
         }
         override suspend fun addTrip(trip: Trip) = Unit

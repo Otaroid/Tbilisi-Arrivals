@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.di.Graph
@@ -22,7 +23,8 @@ class ArrivalsApp : Application() {
  * Trip alarms and walk fences follow what they are built from — places, trips, favorites, the
  * stops plans have boarded at — so any change to those re-arms both. The first emission also
  * covers a fresh process, which is how a lost alarm or fence (an update, a force-stop) comes back.
- * The same changes are when a new (place, favorite) walk needs routing, and a failed one retries.
+ * Places and favorites changing is also when a new (place, favorite) walk needs routing, and a
+ * failed one retries — on its own collector, so the re-arm never waits for it.
  */
 private fun keepTripsArmed(context: Context) {
     val container = Graph.current
@@ -37,8 +39,14 @@ private fun keepTripsArmed(context: Context) {
             .collect {
                 TripAlerts.scheduleAll(context)
                 WalkGeofences.register(context)
-                container.refreshRoutedWalks()
             }
+    }
+    // Apart from the re-arm above: routing is up to one slow request per pair, and a trip's
+    // alarm must not wait behind it. A newer change restarts it; routed pairs are skipped.
+    container.applicationScope.launch {
+        combine(repository.places, container.favoritesRepository.favorites) { places, favorites ->
+            places to favorites.map { it.id }
+        }.collectLatest { container.refreshRoutedWalks() }
     }
 }
 

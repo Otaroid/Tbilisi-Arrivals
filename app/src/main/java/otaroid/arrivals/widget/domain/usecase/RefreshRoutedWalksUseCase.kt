@@ -1,6 +1,7 @@
 package otaroid.arrivals.widget.domain.usecase
 
 import kotlinx.coroutines.flow.first
+import otaroid.arrivals.widget.core.safeCall
 import otaroid.arrivals.widget.domain.TRIP_REACH_METERS
 import otaroid.arrivals.widget.domain.distanceTo
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
@@ -14,7 +15,8 @@ import otaroid.arrivals.widget.domain.walkKey
  * Routes, over OSM streets, every (place, favorite) walk that is a trip and has no route yet —
  * or whose stop has moved since it was routed. Each pair is asked once, one at a time, which is
  * what the community router's usage policy asks for. A failed pair stays unrouted and is tried
- * again on the next call; its walk reads as an estimate meanwhile.
+ * again on the next call; its walk reads as an estimate meanwhile. Never throws (bar
+ * cancellation): it runs on the app scope, where an escaped error would crash the process.
  *
  * Runs from the app's own scope when places or favorites change — never from the widget worker,
  * alarms or the leave session, which only read what this stored.
@@ -26,6 +28,10 @@ class RefreshRoutedWalksUseCase(
     private val router: WalkRouterRepository,
 ) {
     suspend operator fun invoke() {
+        safeCall { refresh() }
+    }
+
+    private suspend fun refresh() {
         val places = placesRepository.places.first()
         if (places.isEmpty()) return
         val favoriteIds = favoritesRepository.favorites.first().mapTo(HashSet()) { it.id }

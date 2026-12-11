@@ -48,7 +48,8 @@ class ResolveWalkUseCase(
         val key = walkKey(place.id, stopId)
         val timings = placesRepository.walkTimings.first()[key].orEmpty()
         if (timings.isNotEmpty()) return Walk(walkSeconds(timings, estimate = 0), place, WalkSource.TIMED)
-        val routed = placesRepository.routedWalks.first()[key]
+        // A route for where the stop used to stand is no longer this walk; estimate until rerouted.
+        val routed = placesRepository.routedWalks.first()[key]?.takeIf { it.stop == stop.coordinates }
         if (routed != null) return Walk(routed.seconds, place, WalkSource.ROUTED)
         return Walk(estimatedWalkSeconds(place.coordinates, stop.coordinates), place, WalkSource.EST)
     }
