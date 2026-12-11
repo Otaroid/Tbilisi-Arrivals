@@ -19,10 +19,12 @@ import otaroid.arrivals.widget.domain.model.Trip
 import otaroid.arrivals.widget.domain.plusWalk
 import otaroid.arrivals.widget.domain.repository.Departure
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
+import otaroid.arrivals.widget.domain.repository.RoutedWalk
 import otaroid.arrivals.widget.domain.walkKey
 
 private val PLACES_KEY = stringPreferencesKey("places")
 private val WALKS_KEY = stringPreferencesKey("walkTimings")
+private val ROUTED_KEY = stringPreferencesKey("routedWalks")
 private val TRIPS_KEY = stringPreferencesKey("trips")
 private val DEPARTURE_KEY = stringPreferencesKey("departure")
 private val WATCHED_KEY = stringPreferencesKey("watchedStops")
@@ -45,6 +47,9 @@ private data class TripEntity(
 )
 
 @Serializable
+private data class RoutedWalkEntity(val seconds: Int, val lat: Double, val lon: Double)
+
+@Serializable
 private data class DepartureEntity(val placeId: String, val at: Long)
 
 class DefaultPlacesRepository(context: Context) : PlacesRepository {
@@ -58,6 +63,9 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
         .map { stored -> stored.map { Place(it.id, it.name, Coordinates(it.lat, it.lon)) } }
 
     override val walkTimings: Flow<Map<String, List<Int>>> = read { it.walks() }
+
+    override val routedWalks: Flow<Map<String, RoutedWalk>> = read { it.routed() }
+        .map { stored -> stored.mapValues { (_, e) -> RoutedWalk(e.seconds, Coordinates(e.lat, e.lon)) } }
 
     override val trips: Flow<List<Trip>> = read { it.trips() }.map { stored ->
         stored.map { entity ->
@@ -89,6 +97,7 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
         preferences.edit {
             it.write(PLACES_KEY, it.places().filterNot { place -> place.id == placeId })
             it.write(WALKS_KEY, it.walks().filterKeys { key -> !key.startsWith("$placeId|") })
+            it.write(ROUTED_KEY, it.routed().filterKeys { key -> !key.startsWith("$placeId|") })
             it.write(TRIPS_KEY, it.trips().filterNot { trip -> trip.from == placeId || trip.to == placeId })
         }
     }
@@ -98,6 +107,13 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
             val walks = it.walks()
             val key = walkKey(placeId, stopId)
             it.write(WALKS_KEY, walks + (key to walks[key].orEmpty().plusWalk(seconds)))
+        }
+    }
+
+    override suspend fun saveRoutedWalk(placeId: String, stopId: String, walk: RoutedWalk) {
+        preferences.edit {
+            val entity = RoutedWalkEntity(walk.seconds, walk.stop.latitude, walk.stop.longitude)
+            it.write(ROUTED_KEY, it.routed() + (walkKey(placeId, stopId) to entity))
         }
     }
 
@@ -135,6 +151,9 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
 
     private fun Preferences.walks(): Map<String, List<Int>> =
         decodeOrNull<Map<String, List<Int>>>(this[WALKS_KEY]).orEmpty()
+
+    private fun Preferences.routed(): Map<String, RoutedWalkEntity> =
+        decodeOrNull<Map<String, RoutedWalkEntity>>(this[ROUTED_KEY]).orEmpty()
 
     private fun Preferences.trips(): List<TripEntity> = decodeOrNull<List<TripEntity>>(this[TRIPS_KEY]).orEmpty()
 

@@ -192,6 +192,12 @@ class WidgetStopToggleTest {
         override suspend fun add(place: Place) = Unit
         override suspend fun remove(placeId: String) = Unit
         override suspend fun recordWalk(placeId: String, stopId: String, seconds: Int) = Unit
+        override val routedWalks = MutableStateFlow<Map<String, otaroid.arrivals.widget.domain.repository.RoutedWalk>>(emptyMap())
+        override suspend fun saveRoutedWalk(
+            placeId: String,
+            stopId: String,
+            walk: otaroid.arrivals.widget.domain.repository.RoutedWalk,
+        ) = Unit
         override val trips = MutableStateFlow<List<otaroid.arrivals.widget.domain.model.Trip>>(emptyList())
         override val departure = MutableStateFlow<otaroid.arrivals.widget.domain.repository.Departure?>(null)
         override val watchedStopIds = MutableStateFlow<Set<String>>(emptySet())
