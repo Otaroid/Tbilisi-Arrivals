@@ -12,7 +12,7 @@
 1. Tiles: standard style from `tile.openstreetmap.org`. CARTO is removed. The credit line is `© OPENSTREETMAP CONTRIBUTORS`. No `@2x`. The 128 MB cache stays in `cacheDir`, and so does the User-Agent.
 2. `invertTiles = true` always. No light-map option.
 3. OSM's baked-in bus-stop glyphs are accepted. Our pin is sized to cover them at street zoom.
-4. Ask tries saved places, then stop names. Only when both miss does it fall back to Nominatim (`nominatim.openstreetmap.org`), limited to Tbilisi (`viewbox` + `bounded=1`, `accept-language=ka,en`). One request per query, no autocomplete.
+4. Ask tries saved places, then stop names. Only when both miss does it fall back to Nominatim (`nominatim.openstreetmap.org`), limited to Tbilisi (`viewbox` + `bounded=1`, `accept-language=en,ka`). One request per query, no autocomplete.
 5. Walk router: OSRM foot profile at `routing.openstreetmap.de`.
 6. Walk priority: timed median ALWAYS first, then OSM-routed, then straight line × 1.3. The source is labelled `TIMED` / `ROUTED` / `EST`.
 7. Routes are fetched once per (place, stop) for favorites within `TRIP_REACH_METERS`. They are refetched only when the stop's position moves (a place's position cannot change; it can only be removed and re-added). The worker, alarms and `LeaveSessionService` only read the stored value.
@@ -141,7 +141,7 @@ Expected: FAIL, compile errors on the missing DTOs.
 
 - [ ] **Step 3: Implement DTOs, `createOsmHttpClient` and `KtorOsmApi`**
 
-- `search`: `GET https://nominatim.openstreetmap.org/search` with `q`, `format=jsonv2`, `limit=1`, `viewbox=44.65,41.85,45.05,41.60`, `bounded=1`, `accept-language=ka,en`.
+- `search`: `GET https://nominatim.openstreetmap.org/search` with `q`, `format=jsonv2`, `limit=1`, `viewbox=44.65,41.85,45.05,41.60`, `bounded=1`, `accept-language=en,ka`.
 - `walkRoute`: `GET https://routing.openstreetmap.de/routed-foot/route/v1/foot/{fromLon},{fromLat};{toLon},{toLat}` with `overview=false`. Note the lon,lat order.
 
 - [ ] **Step 4: Run tests**

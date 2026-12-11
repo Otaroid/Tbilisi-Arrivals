@@ -36,7 +36,7 @@ class KtorOsmApi(private val client: HttpClient) : OsmApi {
             parameter("limit", 1)
             parameter("viewbox", TBILISI_VIEWBOX)
             parameter("bounded", 1)
-            parameter("accept-language", "ka,en")
+            parameter("accept-language", "en,ka")
         }.body()
 
     // OSRM takes lon,lat — the other way round from everywhere else in the app.
