@@ -12,6 +12,18 @@ import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.walkKey
 import otaroid.arrivals.widget.domain.walkSeconds
 
+/** Where a walk's time came from, best first. Its name is the label shown beside it. */
+enum class WalkSource {
+    /** The median of the rider's own timed walks — always preferred when there is one. */
+    TIMED,
+
+    /** OSM's foot router over real streets. */
+    ROUTED,
+
+    /** Straight line stretched for streets. */
+    EST,
+}
+
 /**
  * How long the walk to a stop is. [place] is set when the rider stands at a saved place and
  * the stop is a trip from it — the only case where a stopwatch reading may be filed.
@@ -19,7 +31,7 @@ import otaroid.arrivals.widget.domain.walkSeconds
 data class Walk(
     val seconds: Int,
     val place: Place?,
-    val isLearned: Boolean,
+    val source: WalkSource,
 )
 
 class ResolveWalkUseCase(
@@ -32,12 +44,12 @@ class ResolveWalkUseCase(
         val stop = stopsRepository.stops().getOrNull()?.firstOrNull { it.id == stopId } ?: return null
         val place = placesRepository.places.first().placeAt(fix)
             ?.takeIf { it.coordinates.distanceTo(stop.coordinates) <= TRIP_REACH_METERS }
-            ?: return Walk(estimatedWalkSeconds(fix, stop.coordinates), place = null, isLearned = false)
-        val timings = placesRepository.walkTimings.first()[walkKey(place.id, stopId)].orEmpty()
-        return Walk(
-            seconds = walkSeconds(timings, estimatedWalkSeconds(place.coordinates, stop.coordinates)),
-            place = place,
-            isLearned = timings.isNotEmpty(),
-        )
+            ?: return Walk(estimatedWalkSeconds(fix, stop.coordinates), place = null, WalkSource.EST)
+        val key = walkKey(place.id, stopId)
+        val timings = placesRepository.walkTimings.first()[key].orEmpty()
+        if (timings.isNotEmpty()) return Walk(walkSeconds(timings, estimate = 0), place, WalkSource.TIMED)
+        val routed = placesRepository.routedWalks.first()[key]
+        if (routed != null) return Walk(routed.seconds, place, WalkSource.ROUTED)
+        return Walk(estimatedWalkSeconds(place.coordinates, stop.coordinates), place, WalkSource.EST)
     }
 }

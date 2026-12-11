@@ -17,7 +17,11 @@ import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.RoutedWalk
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.WalkRouterRepository
+import otaroid.arrivals.widget.domain.estimatedWalkSeconds
 import otaroid.arrivals.widget.domain.usecase.RefreshRoutedWalksUseCase
+import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.Walk
+import otaroid.arrivals.widget.domain.usecase.WalkSource
 import otaroid.arrivals.widget.domain.walkKey
 
 class RoutedWalksTest {
@@ -69,6 +73,37 @@ class RoutedWalksTest {
         refresh()
 
         assertEquals(mapOf(walkKey("P", "C") to RoutedWalk(450, stopC.coordinates)), places.routedWalks.value)
+    }
+
+    private val resolveWalk = ResolveWalkUseCase(places, stops)
+
+    @Test fun `timed walk beats routed`() = runTest {
+        places.walkTimings.value = mapOf(walkKey("P", "A") to listOf(200, 220, 240))
+        places.routedWalks.value = mapOf(walkKey("P", "A") to RoutedWalk(500, stopA.coordinates))
+
+        assertEquals(Walk(220, home, WalkSource.TIMED), resolveWalk(Origin, "A"))
+    }
+
+    @Test fun `routed walk beats estimate`() = runTest {
+        places.routedWalks.value = mapOf(walkKey("P", "A") to RoutedWalk(500, stopA.coordinates))
+
+        assertEquals(Walk(500, home, WalkSource.ROUTED), resolveWalk(Origin, "A"))
+    }
+
+    @Test fun `estimate when neither`() = runTest {
+        val expected = Walk(estimatedWalkSeconds(home.coordinates, stopA.coordinates), home, WalkSource.EST)
+
+        assertEquals(expected, resolveWalk(Origin, "A"))
+    }
+
+    @Test fun `away from places is estimate`() = runTest {
+        val away = stopAt("X", metersEast = 3_000.0).coordinates
+        places.routedWalks.value = mapOf(walkKey("P", "A") to RoutedWalk(500, stopA.coordinates))
+
+        val walk = resolveWalk(away, "A")!!
+
+        assertEquals(WalkSource.EST, walk.source)
+        assertEquals(null, walk.place)
     }
 
     private fun favorite(vararg stop: Stop) {

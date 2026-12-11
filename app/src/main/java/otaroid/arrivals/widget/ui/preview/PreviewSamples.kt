@@ -191,7 +191,7 @@ internal val SampleLeaveSession = otaroid.arrivals.widget.session.LeaveSession(
     walk = otaroid.arrivals.widget.domain.usecase.Walk(
         seconds = 180,
         place = otaroid.arrivals.widget.domain.model.Place("home", "HOME", SampleStop.coordinates),
-        isLearned = true,
+        source = otaroid.arrivals.widget.domain.usecase.WalkSource.TIMED,
     ),
     arrivals = ArrivalsState.Ready(SampleArrivals),
     fetchedAtMillis = SampleUpdatedAt,

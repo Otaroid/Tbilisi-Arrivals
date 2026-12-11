@@ -65,7 +65,7 @@ data class LeaveSession(
     /** The small line: why — bus, walk, and the fallback bus. */
     fun detail(): String = listOfNotNull(
         plan?.target?.let { "${it.routeName} IN ${it.waitMinutes} MIN" + if (it.isRealtime) "" else " SCHED" },
-        walk?.let { "WALK ${(it.seconds + 30) / 60} MIN " + if (it.isLearned) "TIMED" else "EST" },
+        walk?.let { "WALK ${(it.seconds + 30) / 60} MIN ${it.source.name}" },
         plan?.next?.let { "THEN ${it.routeName} IN ${it.waitMinutes}" },
     ).joinToString(" · ")
 
