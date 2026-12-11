@@ -100,6 +100,7 @@ class MainViewModel(
             is MainAction.EditFavoriteName -> _state.update { it.withRenameText(action.text) }
             MainAction.ConfirmRename -> confirmRename()
             MainAction.DismissRename -> _state.update { it.withoutRename() }
+            is MainAction.TrackRoute -> Unit // navigation; MainRoute takes it before it gets here
         }
     }
 

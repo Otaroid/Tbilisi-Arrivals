@@ -50,6 +50,7 @@ fun MainRoute(
     onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAsk: () -> Unit,
+    onTrack: (stopId: String, stopName: String, routeName: String) -> Unit,
     viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,7 +78,10 @@ fun MainRoute(
 
     MainScreen(
         state = state,
-        onAction = viewModel::onAction,
+        onAction = { action ->
+            if (action is MainAction.TrackRoute) onTrack(action.stopId, action.stopName, action.routeName)
+            else viewModel.onAction(action)
+        },
         onRequestLocation = requestLocation,
         onOpenMap = onOpenMap,
         onOpenSettings = onOpenSettings,

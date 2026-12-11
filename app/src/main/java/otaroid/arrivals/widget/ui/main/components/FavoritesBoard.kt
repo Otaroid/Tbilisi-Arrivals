@@ -57,6 +57,9 @@ private fun FavoritesList(
                     card = favorite.toCard(),
                     onToggleStar = { onAction(MainAction.RemoveFavorite(favorite.stop)) },
                     onRename = { onAction(MainAction.RenameFavorite(favorite.stop)) },
+                    onArrivalClick = {
+                        onAction(MainAction.TrackRoute(favorite.stop.id, favorite.stop.displayName, it.routeName))
+                    },
                 )
             }
         }

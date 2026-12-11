@@ -236,3 +236,34 @@ private fun sampleLeg(mode: String, route: String?, from: String, start: Long, m
         endMillis = start + minutes * 60_000L,
         isRealtime = route != null,
     )
+
+/** Route 301 through [SampleStop]: its stops at 250 m steps east, the road straight between them. */
+internal val SampleTrackedRoute: otaroid.arrivals.widget.domain.model.TrackedRoute = run {
+    val stops = (0..4).map { i ->
+        if (i == 4) SampleStop else SampleStop.copy(
+            id = "track-$i",
+            code = "${900 + i}",
+            name = "STOP $i",
+            coordinates = SampleStop.coordinates.copy(longitude = SampleStop.coordinates.longitude - (4 - i) * 0.003),
+        )
+    }
+    otaroid.arrivals.widget.domain.model.TrackedRoute(
+        routeId = "1:R301",
+        shortName = "301",
+        patterns = listOf(otaroid.arrivals.widget.domain.model.RoutePattern("0:01", stops, stops.map { it.coordinates })),
+    )
+}
+
+/** The next three, nearest first; the third has no matched minutes. */
+internal val SampleApproachingBuses = listOf(
+    otaroid.arrivals.widget.domain.model.ApproachingBus("1:3864", SampleStop.coordinates, 1, 180, 1),
+    otaroid.arrivals.widget.domain.model.ApproachingBus("1:3871", SampleStop.coordinates, 4, 1_240, 6),
+    otaroid.arrivals.widget.domain.model.ApproachingBus("1:3902", SampleStop.coordinates, 9, 3_050, null),
+)
+
+internal val SampleTrackState = otaroid.arrivals.widget.ui.track.TrackUiState(
+    stopId = SampleStop.id,
+    stopName = SampleStop.name,
+    routeName = "301",
+    result = otaroid.arrivals.widget.domain.usecase.TrackResult.Buses(SampleTrackedRoute, SampleApproachingBuses),
+)

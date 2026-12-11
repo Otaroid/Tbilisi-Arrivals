@@ -44,6 +44,7 @@ import otaroid.arrivals.widget.ui.theme.BoardColors
 @Composable
 fun MapRoute(
     onBack: () -> Unit,
+    onTrack: (stopId: String, stopName: String, routeName: String) -> Unit,
     viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -55,7 +56,10 @@ fun MapRoute(
 
     MapScreen(
         state = state,
-        onAction = viewModel::onAction,
+        onAction = { action ->
+            if (action is MapAction.TrackRoute) onTrack(action.stopId, action.stopName, action.routeName)
+            else viewModel.onAction(action)
+        },
         onRequestLocation = requestLocation,
         onBack = onBack,
     )
@@ -134,6 +138,9 @@ private fun MapOverlays(
                 selection = it,
                 onToggleFavorite = { onAction(MapAction.ToggleSelectedFavorite) },
                 onDismiss = { onAction(MapAction.DismissSelection) },
+                onArrivalClick = { arrival ->
+                    onAction(MapAction.TrackRoute(it.stop.id, it.stop.name, arrival.routeName))
+                },
             )
         }
         AttributionLine()
@@ -163,7 +170,7 @@ private fun MapTopBar(state: MapUiState, onBack: () -> Unit) {
  * map rather than being tucked away on the about screen.
  */
 @Composable
-private fun AttributionLine() {
+internal fun AttributionLine() {
     Text(
         "© OPENSTREETMAP CONTRIBUTORS",
         style = ArrivalsTheme.styles.caption,

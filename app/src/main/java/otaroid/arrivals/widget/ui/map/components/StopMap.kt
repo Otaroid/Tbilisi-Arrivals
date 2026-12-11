@@ -94,7 +94,7 @@ private fun MapViewportBounds.toMapBounds() =
 
 /** What a `@Preview` shows in place of the map, so the chrome around it can still be read. */
 @Composable
-private fun MapPlaceholder(modifier: Modifier) {
+internal fun MapPlaceholder(modifier: Modifier) {
     Box(
         modifier = modifier.fillMaxSize().background(BoardColors.Panel),
         contentAlignment = Alignment.Center,
