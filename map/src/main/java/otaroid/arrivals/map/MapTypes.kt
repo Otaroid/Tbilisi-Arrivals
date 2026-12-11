@@ -54,4 +54,21 @@ data class MapMarker(
      * own, and no opinion about what a marker depicts.
      */
     @param:DrawableRes val iconRes: Int? = null,
+    /**
+     * A short caption drawn inside the marker in [color] — a number tying it to a list beside
+     * the map. Part of the marker's look, so each distinct label is a bitmap of its own.
+     */
+    val label: String? = null,
+)
+
+/**
+ * A line along the earth — a road a caller wants traced. [id] is the caller's own, so a line
+ * whose points change is re-pointed rather than rebuilt.
+ */
+@Immutable
+data class MapPolyline(
+    val id: String,
+    val points: List<MapPosition>,
+    val color: Color,
+    val width: Dp,
 )
