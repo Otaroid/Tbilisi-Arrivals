@@ -50,6 +50,13 @@ class AssistantRepliesTest {
     }
 
     @Test
+    fun `a field label the model repeats is not part of the destination`() {
+        // The prompt is primed with "TO:", and Nano sometimes writes it again.
+        val query = "TO: TO: Bassiani\nTIME: NOW\nMODE: DEPART".asTripQuery(at(10, 0), zone)!!
+        assertEquals("Bassiani", query.destination)
+    }
+
+    @Test
     fun `now leaves now, whatever the mode says`() {
         val query = "TO: Home\nTIME: NOW\nMODE: ARRIVE".asTripQuery(at(8, 0), zone)!!
         assertNull(query.atMillis)

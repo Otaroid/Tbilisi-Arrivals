@@ -14,6 +14,10 @@ import otaroid.arrivals.widget.data.local.StopsFileCache
 import otaroid.arrivals.widget.data.location.FusedLocationRepository
 import otaroid.arrivals.widget.data.remote.KtorTtcApi
 import otaroid.arrivals.widget.data.remote.TtcApi
+import otaroid.arrivals.widget.BuildConfig
+import otaroid.arrivals.widget.data.remote.KtorOsmApi
+import otaroid.arrivals.widget.data.remote.OsmApi
+import otaroid.arrivals.widget.data.remote.createOsmHttpClient
 import otaroid.arrivals.widget.data.remote.createTtcHttpClient
 import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
@@ -21,6 +25,8 @@ import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
 import otaroid.arrivals.widget.data.repository.DefaultTripPlannerRepository
+import otaroid.arrivals.widget.data.repository.NominatimGeocoderRepository
+import otaroid.arrivals.widget.data.repository.OsmWalkRouterRepository
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
@@ -41,6 +47,7 @@ import otaroid.arrivals.widget.domain.usecase.LoadArrivalsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadMapStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
+import otaroid.arrivals.widget.domain.usecase.RefreshRoutedWalksUseCase
 import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
 import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
 import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
@@ -77,6 +84,9 @@ interface AppContainer {
     val locationRepository: LocationRepository
     val resolveWalk: ResolveWalkUseCase
 
+    /** Fills in OSM-routed walks. App scope only — never the widget worker or alarms. */
+    val refreshRoutedWalks: RefreshRoutedWalksUseCase
+
     val planTrip: PlanTripUseCase
 
     /** Gemini Nano, on the phone. Foreground only — never from the widget, worker or a service. */
@@ -111,6 +121,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     private val api: TtcApi by lazy { KtorTtcApi(createTtcHttpClient()) }
 
+    private val osmApi: OsmApi by lazy {
+        KtorOsmApi(createOsmHttpClient("${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}"))
+    }
+
     override val applicationScope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -141,7 +155,15 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val assistant: AssistantRepository by lazy { GeminiNanoAssistant(applicationScope) }
 
     override val askTrip: AskTripUseCase by lazy {
-        AskTripUseCase(assistant, placesRepository, stopsRepository, locationRepository, tripPlanner, timeProvider)
+        AskTripUseCase(
+            assistant,
+            placesRepository,
+            stopsRepository,
+            NominatimGeocoderRepository(osmApi),
+            locationRepository,
+            tripPlanner,
+            timeProvider,
+        )
     }
 
     override val summarizeBoard: SummarizeBoardUseCase by lazy { SummarizeBoardUseCase(assistant) }
@@ -160,6 +182,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val resolveWalk: ResolveWalkUseCase by lazy {
         ResolveWalkUseCase(placesRepository, stopsRepository)
+    }
+
+    override val refreshRoutedWalks: RefreshRoutedWalksUseCase by lazy {
+        RefreshRoutedWalksUseCase(placesRepository, favoritesRepository, stopsRepository, OsmWalkRouterRepository(osmApi))
     }
 
     override val settingsRepository: SettingsRepository by lazy {

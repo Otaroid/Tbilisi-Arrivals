@@ -1,11 +1,18 @@
 package otaroid.arrivals.widget.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.Trip
 
 /** A walk the geofences saw start: the rider left [placeId] at [atMillis] and is heading somewhere. */
 data class Departure(val placeId: String, val atMillis: Long)
+
+/**
+ * A walk OSM's foot router timed over real streets. [stop] is where the stop stood when it was
+ * routed, so a stop the network later moves is routed again rather than served stale.
+ */
+data class RoutedWalk(val seconds: Int, val stop: Coordinates)
 
 /** Places, the trips between them, and everything learned about walking from them. */
 interface PlacesRepository {
@@ -13,6 +20,9 @@ interface PlacesRepository {
 
     /** Timed walks in seconds, oldest first, keyed by [otaroid.arrivals.widget.domain.walkKey]. */
     val walkTimings: Flow<Map<String, List<Int>>>
+
+    /** OSM-routed walks, keyed like [walkTimings]. Read by anything; written only off the worker. */
+    val routedWalks: Flow<Map<String, RoutedWalk>>
 
     val trips: Flow<List<Trip>>
 
@@ -28,6 +38,8 @@ interface PlacesRepository {
     suspend fun remove(placeId: String)
 
     suspend fun recordWalk(placeId: String, stopId: String, seconds: Int)
+
+    suspend fun saveRoutedWalk(placeId: String, stopId: String, walk: RoutedWalk)
 
     suspend fun addTrip(trip: Trip)
 

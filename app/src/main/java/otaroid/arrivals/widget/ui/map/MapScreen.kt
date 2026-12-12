@@ -159,14 +159,13 @@ private fun MapTopBar(state: MapUiState, onBack: () -> Unit) {
 }
 
 /**
- * OSM asks that its contributors be credited wherever its tiles are drawn, and CARTO — whose
- * basemap draws them — asks the same, so this sits over the map rather than being tucked away
- * on the about screen.
+ * OSM asks that its contributors be credited wherever its tiles are drawn, so this sits over the
+ * map rather than being tucked away on the about screen.
  */
 @Composable
 private fun AttributionLine() {
     Text(
-        "© OPENSTREETMAP CONTRIBUTORS © CARTO",
+        "© OPENSTREETMAP CONTRIBUTORS",
         style = ArrivalsTheme.styles.caption,
         modifier = Modifier
             .fillMaxWidth()

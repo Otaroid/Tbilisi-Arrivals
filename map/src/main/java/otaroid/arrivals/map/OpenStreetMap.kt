@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -53,10 +54,10 @@ private const val SETTLE_MILLIS = 300L
  * bounds this reported through [onViewportChanged], and a tap comes back as the marker's own
  * id — so a caller can hold thousands of points and hand over only the screenful worth drawing.
  *
- * Tiles come from [CartoDarkMatter] — a bare basemap drawn dark to begin with, so the only
- * things standing on a place are the caller's [markers], and no colour filter is in the way.
+ * Tiles come from [OsmStandard] — OpenStreetMap's own style, drawn as a negative so it sits
+ * dark under the caller's [markers].
  *
- * Note for callers: the tiles are shared on terms that ask for OSM's contributors and CARTO to
+ * Note for callers: the tiles are shared on terms that ask for OSM's contributors to
  * be credited wherever they are drawn. This composable draws no credit of its own — put one on
  * screen.
  *
@@ -65,8 +66,8 @@ private const val SETTLE_MILLIS = 300L
  * @param initialZoom osmdroid zoom level, applied once when the map is built.
  * @param background what shows through where a tile has not arrived, and the colour of the ring
  *   or plate behind every marker.
- * @param invertTiles draw the tiles as a negative. Off, because [CartoDarkMatter] is already
- *   dark; a pale source would want it on, and would pay a colour matrix per tile drawn.
+ * @param invertTiles draw the tiles as a negative. On, because [OsmStandard] is pale paper with
+ *   near-black labels; inverted, the labels read near-white on dark. Costs a colour matrix per tile.
  * @param onMapClick a tap that no marker took.
  */
 @Composable
@@ -79,7 +80,7 @@ fun OpenStreetMap(
     modifier: Modifier = Modifier,
     initialZoom: Double = DEFAULT_ZOOM,
     background: Color = Color.Black,
-    invertTiles: Boolean = false,
+    invertTiles: Boolean = true,
 ) {
     val density = LocalDensity.current
     val resources = LocalResources.current
@@ -138,7 +139,8 @@ fun OpenStreetMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier,
+        // osmdroid paints tiles past its own bounds; unclipped, they show under the caller's bars.
+        modifier = modifier.clipToBounds(),
         update = { map ->
             // The tap catcher goes first, so it only sees the taps the markers above it did not
             // take: osmdroid offers a tap to the last overlay in the list first.
@@ -176,7 +178,7 @@ private fun rememberMapView(
     val mapView = remember(context) {
         configureOsmdroid(context)
         MapView(context).apply {
-            setTileSource(CartoDarkMatter)
+            setTileSource(OsmStandard)
             setMultiTouchControls(true)
             // Pinch and double-tap are the gestures; overlaid +/- buttons are Android 2 era.
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)

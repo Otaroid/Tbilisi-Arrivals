@@ -10,6 +10,7 @@ import otaroid.arrivals.widget.domain.model.Itinerary
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.model.TBILISI_ZONE
 import otaroid.arrivals.widget.domain.repository.AssistantRepository
+import otaroid.arrivals.widget.domain.repository.GeocoderRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
@@ -51,13 +52,15 @@ sealed interface AskedTrip {
 
 /**
  * Typed request → itineraries. Nano only *reads* the request — where to, and by when. The
- * destination is matched here against the rider's places and the stop list, and every time on
- * screen comes from the TTC planner: nothing the model writes is shown as a time.
+ * destination is matched here against the rider's places, then the stop list, then OSM's
+ * Nominatim (bounded to Tbilisi, one request per ask), and every time on screen comes from the
+ * TTC planner: nothing the model writes is shown as a time.
  */
 class AskTripUseCase(
     private val assistant: AssistantRepository,
     private val placesRepository: PlacesRepository,
     private val stopsRepository: StopsRepository,
+    private val geocoder: GeocoderRepository,
     private val locationRepository: LocationRepository,
     private val planner: TripPlannerRepository,
     private val timeProvider: TimeProvider,
@@ -73,6 +76,8 @@ class AskTripUseCase(
         val (name, to) = places.firstOrNull { it.name.equals(query.destination, ignoreCase = true) }
             ?.let { it.name to it.coordinates }
             ?: stopsRepository.stops().getOrNull().orEmpty().bestMatch(query.destination)
+                ?.let { it.name to it.coordinates }
+            ?: geocoder.search(query.destination).getOrElse { return AskedTrip.Offline }
                 ?.let { it.name to it.coordinates }
             ?: return AskedTrip.UnknownPlace(query.destination)
         val from: Coordinates = locationRepository.currentCoordinates() ?: return AskedTrip.NoLocation
@@ -113,7 +118,10 @@ internal fun String.asTripQuery(nowMillis: Long, zone: ZoneId = TBILISI_ZONE): T
         val parts = line.split(':', limit = 2)
         if (parts.size == 2) fields.putIfAbsent(parts[0].trim().uppercase(), parts[1].trim())
     }
-    val destination = fields["TO"]?.trim('"', '.', ' ')?.takeIf { it.isNotEmpty() } ?: return null
+    // The prompt is primed with "TO:" and the model sometimes writes it again; left in, "to" is a
+    // word the stop matcher scores, and "TO: Bassiani" matched a stop called "Turn to Okrokana".
+    val destination = fields["TO"]?.removePrefix("TO:")?.trim('"', '.', ' ')?.takeIf { it.isNotEmpty() }
+        ?: return null
     val atMillis = fields["TIME"]?.let { CLOCK.find(it) }?.let { match ->
         val (hours, minutes) = match.destructured
         runCatching { LocalTime.of(hours.toInt(), minutes.toInt()) }.getOrNull()
