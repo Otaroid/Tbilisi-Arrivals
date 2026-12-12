@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,6 +30,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
+import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.TilesOverlay
 
 /** Street-level, which is where a single marker can be picked out from its neighbours. */
@@ -81,6 +84,8 @@ fun OpenStreetMap(
     initialZoom: Double = DEFAULT_ZOOM,
     background: Color = Color.Black,
     invertTiles: Boolean = true,
+    polylines: List<MapPolyline> = emptyList(),
+    fitBounds: MapViewportBounds? = null,
 ) {
     val density = LocalDensity.current
     val resources = LocalResources.current
@@ -102,6 +107,8 @@ fun OpenStreetMap(
     SideEffect { pool.onClick = { id -> currentMarkerClick(id) } }
     // Held rather than rebuilt so the overlay list below is the only thing that changes.
     val tapCatcher = remember(mapView) { tapCatcher { currentMapClick() } }
+    val lines = remember(mapView) { PolylinePool(mapView) }
+    FitBoundsEffect(mapView, fitBounds, density)
 
     DisposableEffect(mapView) {
         // A settled pan can land on the box it started from — a fling that comes back, a zoom
@@ -144,8 +151,10 @@ fun OpenStreetMap(
         update = { map ->
             // The tap catcher goes first, so it only sees the taps the markers above it did not
             // take: osmdroid offers a tap to the last overlay in the list first.
-            val next = ArrayList<Overlay>(markers.size + 1)
+            val next = ArrayList<Overlay>(markers.size + polylines.size + 1)
             next.add(tapCatcher)
+            // Above the tiles, below every marker, so a pin is never hidden under its own road.
+            next.addAll(lines.overlays(polylines, density))
             next.addAll(pool.overlays(markers, icons))
             // Straight at the backing list rather than through the `overlays` facade, which is
             // an AbstractList over a copy-on-write one: every `add` through it copies the whole
@@ -212,6 +221,61 @@ private fun rememberMapView(
         }
     }
     return mapView
+}
+
+/**
+ * Frames [bounds] when it is first given and again only when it changes — like the camera, a
+ * repaint must not undo the rider's pan. Before the first layout the map has no size to fit
+ * anything into, so the fit waits for it.
+ */
+@Composable
+private fun FitBoundsEffect(mapView: MapView, bounds: MapViewportBounds?, density: Density) {
+    LaunchedEffect(mapView, bounds) {
+        bounds ?: return@LaunchedEffect
+        val box = BoundingBox(bounds.north, bounds.east, bounds.south, bounds.west)
+        val border = with(density) { FitBorder.roundToPx() }
+        if (mapView.isLaidOut && mapView.width > 0) {
+            mapView.zoomToBoundingBox(box, true, border)
+        } else {
+            mapView.addOnFirstLayoutListener(object : MapView.OnFirstLayoutListener {
+                override fun onFirstLayout(v: android.view.View?, left: Int, top: Int, right: Int, bottom: Int) {
+                    mapView.removeOnFirstLayoutListener(this)
+                    mapView.zoomToBoundingBox(box, false, border)
+                }
+            })
+        }
+    }
+}
+
+/** Room left around a fitted box, so markers at its edge are not cut in half. */
+private val FitBorder = 48.dp
+
+/**
+ * osmdroid lines held by the caller's id and re-pointed only when their points change — the
+ * same reasoning as [MarkerPool], at a much smaller scale. A line takes no taps: they fall
+ * through to the markers and the map.
+ */
+private class PolylinePool(private val map: MapView) {
+    private val held = HashMap<String, Pair<MapPolyline, Polyline>>()
+
+    fun overlays(lines: List<MapPolyline>, density: Density): List<Overlay> {
+        val wanted = lines.associateBy { it.id }
+        held.keys.retainAll(wanted.keys)
+        return lines.map { line ->
+            val current = held[line.id]
+            if (current != null && current.first == line) return@map current.second
+            val overlay = current?.second ?: Polyline(map).apply {
+                infoWindow = null
+                setOnClickListener { _, _, _ -> false }
+            }
+            overlay.setPoints(line.points.map { it.toGeoPoint() })
+            overlay.outlinePaint.color = line.color.toArgb()
+            overlay.outlinePaint.strokeWidth = with(density) { line.width.toPx() }
+            overlay.outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+            held[line.id] = line to overlay
+            overlay
+        }
+    }
 }
 
 /** Takes the taps the markers did not. */

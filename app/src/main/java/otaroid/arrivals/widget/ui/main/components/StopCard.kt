@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.ui.preview.BoardPreview
 import otaroid.arrivals.widget.ui.preview.PreviewBoard
@@ -36,7 +37,12 @@ data class StopCardUi(
  * can carry the rider's own name, so nearby cards show no pencil.
  */
 @Composable
-fun StopCard(card: StopCardUi, onToggleStar: () -> Unit, onRename: (() -> Unit)? = null) {
+fun StopCard(
+    card: StopCardUi,
+    onToggleStar: () -> Unit,
+    onRename: (() -> Unit)? = null,
+    onArrivalClick: ((Arrival) -> Unit)? = null,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -48,7 +54,7 @@ fun StopCard(card: StopCardUi, onToggleStar: () -> Unit, onRename: (() -> Unit)?
             color = BoardColors.GridLine,
             modifier = Modifier.padding(vertical = 6.dp),
         )
-        ArrivalsSection(card.arrivals)
+        ArrivalsSection(card.arrivals, onArrivalClick)
     }
 }
 

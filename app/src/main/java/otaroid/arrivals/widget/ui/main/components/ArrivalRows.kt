@@ -1,5 +1,6 @@
 package otaroid.arrivals.widget.ui.main.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,26 +22,28 @@ import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
  * other — that distinction is the whole point of [ArrivalsState.Unavailable].
  */
 @Composable
-fun ArrivalsSection(arrivals: ArrivalsState) {
+fun ArrivalsSection(arrivals: ArrivalsState, onArrivalClick: ((Arrival) -> Unit)? = null) {
     when (arrivals) {
         ArrivalsState.Loading -> InfoLine("LOADING…")
         ArrivalsState.Unavailable -> InfoLine("NO DATA")
-        is ArrivalsState.Ready -> ArrivalLines(arrivals.arrivals)
+        is ArrivalsState.Ready -> ArrivalLines(arrivals.arrivals, onArrivalClick)
     }
 }
 
 @Composable
-private fun ArrivalLines(arrivals: List<Arrival>) {
+private fun ArrivalLines(arrivals: List<Arrival>, onArrivalClick: ((Arrival) -> Unit)?) {
     if (arrivals.isEmpty()) {
         InfoLine("NO ARRIVALS")
         return
     }
-    arrivals.forEach { ArrivalLine(it) }
+    arrivals.forEach { ArrivalLine(it, onArrivalClick) }
 }
 
 @Composable
-private fun ArrivalLine(arrival: Arrival) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+private fun ArrivalLine(arrival: Arrival, onClick: ((Arrival) -> Unit)?) {
+    // A tap opens the live tracker for this route, where a surface offers one.
+    val tappable = if (onClick == null) Modifier else Modifier.clickable { onClick(arrival) }
+    Row(modifier = Modifier.fillMaxWidth().then(tappable).padding(vertical = 1.dp)) {
         Text(arrival.routeName.padEnd(5), style = ArrivalsTheme.styles.arrivalStrong)
         Text(
             arrival.headsign.uppercase(),

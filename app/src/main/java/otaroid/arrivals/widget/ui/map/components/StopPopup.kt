@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.ui.format.formatDistance
@@ -44,6 +45,7 @@ fun StopPopup(
     onToggleFavorite: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onArrivalClick: ((Arrival) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -59,7 +61,7 @@ fun StopPopup(
             color = BoardColors.GridLine,
             modifier = Modifier.padding(vertical = 6.dp),
         )
-        ArrivalsSection(selection.arrivals)
+        ArrivalsSection(selection.arrivals, onArrivalClick)
         PopupFooter(selection.isFavorite, onToggleFavorite, onDismiss)
     }
 }

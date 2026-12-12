@@ -84,6 +84,7 @@ class MapViewModel(
             MapAction.DismissSelection -> dismissSelection()
             MapAction.ToggleSelectedFavorite -> onStarTapped()
             MapAction.Retry -> load()
+            is MapAction.TrackRoute -> Unit // navigation; MapRoute takes it before it gets here
         }
     }
 

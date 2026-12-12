@@ -106,6 +106,12 @@ class ArrivalsCacheTest {
     )
 
     private class RecordingApi : TtcApi {
+        override suspend fun stopRoutes(stopId: String, locale: String): List<otaroid.arrivals.widget.data.remote.dto.StopRouteDto> = error("unused")
+        override suspend fun route(routeId: String, locale: String): otaroid.arrivals.widget.data.remote.dto.RouteDetailDto = error("unused")
+        override suspend fun patternStops(routeId: String, suffix: String, locale: String): List<otaroid.arrivals.widget.data.remote.dto.StopDto> = error("unused")
+        override suspend fun polylines(routeId: String, suffixes: List<String>): Map<String, otaroid.arrivals.widget.data.remote.dto.PolylineDto> = error("unused")
+        override suspend fun positions(routeId: String, suffixes: List<String>): Map<String, List<otaroid.arrivals.widget.data.remote.dto.PositionDto>> = error("unused")
+
         override suspend fun plan(
             from: otaroid.arrivals.widget.domain.model.Coordinates,
             to: otaroid.arrivals.widget.domain.model.Coordinates,

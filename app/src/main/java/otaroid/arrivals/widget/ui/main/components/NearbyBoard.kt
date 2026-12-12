@@ -56,6 +56,7 @@ private fun NearbyList(state: MainUiState, onAction: (MainAction) -> Unit) {
             StopCard(
                 card = item.toCard(isStarred = item.stop.id in state.favoriteIds),
                 onToggleStar = { onAction(MainAction.ToggleFavorite(item.stop)) },
+                onArrivalClick = { onAction(MainAction.TrackRoute(item.stop.id, item.stop.name, it.routeName)) },
             )
         }
     }

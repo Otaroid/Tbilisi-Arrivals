@@ -44,4 +44,7 @@ sealed interface MainAction {
     data object ConfirmFavorite : MainAction
 
     data object DismissRoutePicker : MainAction
+
+    /** A route's row was tapped: open the live tracker. Navigation, so the route handles it. */
+    data class TrackRoute(val stopId: String, val stopName: String, val routeName: String) : MainAction
 }

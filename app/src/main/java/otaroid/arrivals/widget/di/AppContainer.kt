@@ -24,6 +24,7 @@ import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
 import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
 import otaroid.arrivals.widget.data.repository.DefaultSettingsRepository
 import otaroid.arrivals.widget.data.repository.DefaultStopsRepository
+import otaroid.arrivals.widget.data.repository.DefaultBusTrackerRepository
 import otaroid.arrivals.widget.data.repository.DefaultTripPlannerRepository
 import otaroid.arrivals.widget.data.repository.NominatimGeocoderRepository
 import otaroid.arrivals.widget.data.repository.OsmWalkRouterRepository
@@ -33,6 +34,7 @@ import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.AssistantRepository
+import otaroid.arrivals.widget.domain.repository.BusTrackerRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
@@ -49,6 +51,7 @@ import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.RefreshRoutedWalksUseCase
 import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.TrackBusesUseCase
 import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
 import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
 import otaroid.arrivals.widget.domain.usecase.ToggleFavoriteUseCase
@@ -83,6 +86,11 @@ interface AppContainer {
     val placesRepository: PlacesRepository
     val locationRepository: LocationRepository
     val resolveWalk: ResolveWalkUseCase
+
+    /** Route structure and live buses for the tracker screen; cached per process. */
+    val busTracker: BusTrackerRepository
+
+    val trackBuses: TrackBusesUseCase
 
     /** Fills in OSM-routed walks. App scope only — never the widget worker or alarms. */
     val refreshRoutedWalks: RefreshRoutedWalksUseCase
@@ -183,6 +191,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val resolveWalk: ResolveWalkUseCase by lazy {
         ResolveWalkUseCase(placesRepository, stopsRepository)
     }
+
+    override val busTracker: BusTrackerRepository by lazy { DefaultBusTrackerRepository(api) }
+
+    override val trackBuses: TrackBusesUseCase by lazy { TrackBusesUseCase(busTracker, arrivalsRepository) }
 
     override val refreshRoutedWalks: RefreshRoutedWalksUseCase by lazy {
         RefreshRoutedWalksUseCase(placesRepository, favoritesRepository, stopsRepository, OsmWalkRouterRepository(osmApi))

@@ -20,4 +20,7 @@ sealed interface MapAction {
 
     /** The stop list failed to load and the rider asked again. */
     data object Retry : MapAction
+
+    /** A route's row in the popup was tapped: open the live tracker. Handled by the route. */
+    data class TrackRoute(val stopId: String, val stopName: String, val routeName: String) : MapAction
 }

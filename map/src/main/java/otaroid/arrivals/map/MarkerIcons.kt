@@ -3,6 +3,8 @@ package otaroid.arrivals.map
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
@@ -32,9 +34,10 @@ internal data class MarkerStyle(
     val color: Color,
     val diameter: Dp,
     @param:DrawableRes val iconRes: Int?,
+    val label: String? = null,
 )
 
-internal val MapMarker.style: MarkerStyle get() = MarkerStyle(color, diameter, iconRes)
+internal val MapMarker.style: MarkerStyle get() = MarkerStyle(color, diameter, iconRes, label)
 
 /**
  * One bitmap per distinct marker style, shared by every marker that wants it — a bitmap per
@@ -54,7 +57,7 @@ internal fun markerIcons(
             ringColor = ring.toArgb(),
             diameterPx = sizePx,
             ringPx = with(density) { Ring.toPx() },
-        )
+        ).withLabel(style.label, style.color.toArgb(), resources, onPlate = false)
     } else {
         icon(
             resources = resources,
@@ -63,9 +66,33 @@ internal fun markerIcons(
             plateColor = ring.toArgb(),
             sizePx = sizePx,
             cornerPx = with(density) { PlateCorner.toPx() },
-        )
+            labelled = style.label != null,
+        ).withLabel(style.label, style.color.toArgb(), resources, onPlate = true)
     }
 }
+
+/**
+ * Writes [label] into a marker bitmap: under the glyph on an icon's plate (which left the room
+ * for it), or centred on a dot in the plate's own colour so it reads against the fill.
+ */
+private fun BitmapDrawable.withLabel(label: String?, color: Int, resources: Resources, onPlate: Boolean): Drawable {
+    label ?: return this
+    val canvas = Canvas(bitmap)
+    val size = bitmap.width.toFloat()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = if (onPlate) color else android.graphics.Color.BLACK
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textSize = size * if (onPlate) LABEL_ON_PLATE else LABEL_ON_DOT
+    }
+    val baseline = if (onPlate) size * (1f - ICON_INSET / 2f) else size / 2f - (paint.descent() + paint.ascent()) / 2f
+    canvas.drawText(label, size / 2f, baseline, paint)
+    return this
+}
+
+/** Caption height as a share of the marker, under a glyph and on a bare dot. */
+private const val LABEL_ON_PLATE = 0.28f
+private const val LABEL_ON_DOT = 0.6f
 
 private fun dot(
     resources: Resources,
@@ -73,7 +100,7 @@ private fun dot(
     ringColor: Int,
     diameterPx: Int,
     ringPx: Float,
-): Drawable {
+): BitmapDrawable {
     val bitmap = createBitmap(diameterPx, diameterPx)
     val canvas = Canvas(bitmap)
     val radius = diameterPx / 2f
@@ -97,7 +124,8 @@ private fun icon(
     plateColor: Int,
     sizePx: Int,
     cornerPx: Float,
-): Drawable {
+    labelled: Boolean,
+): BitmapDrawable {
     val bitmap = createBitmap(sizePx, sizePx)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -106,10 +134,14 @@ private fun icon(
     val artwork = ResourcesCompat.getDrawable(resources, iconRes, null)
         ?: return bitmap.toDrawable(resources)
     val inset = (sizePx * ICON_INSET).toInt()
+    // A labelled icon gives up its bottom stretch to the caption.
+    val bottom = if (labelled) (sizePx * (1f - LABEL_ON_PLATE - ICON_INSET / 2f)).toInt() else sizePx - inset
     // Mutated so the tint stays on this copy: a drawable loaded from resources may be shared
     // with whatever else asked for the same id.
     artwork.mutate().apply {
-        setBounds(inset, inset, sizePx - inset, sizePx - inset)
+        val side = bottom - inset
+        val left = (sizePx - side) / 2
+        setBounds(left, inset, left + side, bottom)
         setTint(color)
         draw(canvas)
     }

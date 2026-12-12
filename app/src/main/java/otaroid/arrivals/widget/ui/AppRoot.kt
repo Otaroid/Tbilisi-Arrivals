@@ -23,12 +23,13 @@ import otaroid.arrivals.widget.ui.main.MainRoute
 import otaroid.arrivals.widget.session.LeaveSessionService
 import otaroid.arrivals.widget.ui.map.MapRoute
 import otaroid.arrivals.widget.ui.session.LeaveSessionDialog
+import otaroid.arrivals.widget.ui.track.TrackRoute
 import otaroid.arrivals.widget.ui.settings.SettingsRoute
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.theme.paletteIn
 
-private enum class AppScreen { BOARD, MAP, SETTINGS, ASK }
+private enum class AppScreen { BOARD, MAP, SETTINGS, ASK, TRACK }
 
 /**
  * Owns the one piece of state above both screens: the board colour. Read here rather than
@@ -91,6 +92,16 @@ private fun LeaveSessionOverlay() {
 private fun Navigation() {
     var screen by rememberSaveable { mutableStateOf(AppScreen.BOARD) }
     val screenState = rememberSaveableStateHolder()
+    // What the tracker follows — stop id, stop name, route — and where back leads from it.
+    var track by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var trackFrom by rememberSaveable { mutableStateOf(AppScreen.BOARD) }
+    val openTrack = { from: AppScreen ->
+        { stopId: String, stopName: String, routeName: String ->
+            track = listOf(stopId, stopName, routeName)
+            trackFrom = from
+            screen = AppScreen.TRACK
+        }
+    }
 
     when (screen) {
         AppScreen.BOARD -> screenState.SaveableStateProvider(AppScreen.BOARD.name) {
@@ -98,12 +109,13 @@ private fun Navigation() {
                 onOpenMap = { screen = AppScreen.MAP },
                 onOpenSettings = { screen = AppScreen.SETTINGS },
                 onOpenAsk = { screen = AppScreen.ASK },
+                onTrack = openTrack(AppScreen.BOARD),
             )
         }
 
         AppScreen.MAP -> screenState.SaveableStateProvider(AppScreen.MAP.name) {
             BackHandler { screen = AppScreen.BOARD }
-            MapRoute(onBack = { screen = AppScreen.BOARD })
+            MapRoute(onBack = { screen = AppScreen.BOARD }, onTrack = openTrack(AppScreen.MAP))
         }
 
         AppScreen.SETTINGS -> screenState.SaveableStateProvider(AppScreen.SETTINGS.name) {
@@ -114,6 +126,13 @@ private fun Navigation() {
         AppScreen.ASK -> screenState.SaveableStateProvider(AppScreen.ASK.name) {
             BackHandler { screen = AppScreen.BOARD }
             AskRoute(onBack = { screen = AppScreen.BOARD })
+        }
+
+        // Not kept in the state holder: each opening is a fresh stop and route.
+        AppScreen.TRACK -> {
+            BackHandler { screen = trackFrom }
+            val (stopId, stopName, routeName) = track
+            TrackRoute(stopId, stopName, routeName, onBack = { screen = trackFrom })
         }
     }
 }
