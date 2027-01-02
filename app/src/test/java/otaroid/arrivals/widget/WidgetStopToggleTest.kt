@@ -160,6 +160,7 @@ class WidgetStopToggleTest {
         loadArrivals = LoadArrivalsUseCase(FakeArrivalsRepository()),
         placesRepository = NoPlaces,
         resolveWalk = ResolveWalkUseCase(NoPlaces, stopsRepository),
+        accuracy = FakeAccuracy(),
         timeProvider = TimeProvider { BUILD_TIME },
     )()
 
@@ -203,7 +204,7 @@ class WidgetStopToggleTest {
         override val watchedStopIds = MutableStateFlow<Set<String>>(emptySet())
         override suspend fun addTrip(trip: otaroid.arrivals.widget.domain.model.Trip) = Unit
         override suspend fun removeTrip(tripId: String) = Unit
-        override suspend fun setDeparture(departure: otaroid.arrivals.widget.domain.repository.Departure?) = Unit
+        override suspend fun setDeparture(departure: otaroid.arrivals.widget.domain.repository.Departure) = Unit
         override suspend fun watchStop(stopId: String) = Unit
     }
 

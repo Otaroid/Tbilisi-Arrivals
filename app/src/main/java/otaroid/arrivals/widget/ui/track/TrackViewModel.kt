@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.repository.AccuracyRepository
+import otaroid.arrivals.widget.domain.routeAt
 import otaroid.arrivals.widget.domain.usecase.TrackBusesUseCase
 import otaroid.arrivals.widget.domain.usecase.TrackResult
 
@@ -20,10 +22,19 @@ class TrackViewModel(
     stopName: String,
     routeName: String,
     private val trackBuses: TrackBusesUseCase,
+    accuracy: AccuracyRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TrackUiState(stopId, stopName, routeName))
     val state: StateFlow<TrackUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            accuracy.records.collect { records ->
+                _state.update { it.copy(accuracy = records.routeAt(stopId, routeName)) }
+            }
+        }
+    }
 
     /** One poll at a time: a slow gateway must not stack a queue of them behind it. */
     private var pollJob: Job? = null
@@ -53,7 +64,8 @@ class TrackViewModel(
         fun factory(stopId: String, stopName: String, routeName: String): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    TrackViewModel(stopId, stopName, routeName, Graph.current.trackBuses)
+                    val container = Graph.current
+                    TrackViewModel(stopId, stopName, routeName, container.trackBuses, container.accuracyRepository)
                 }
             }
     }

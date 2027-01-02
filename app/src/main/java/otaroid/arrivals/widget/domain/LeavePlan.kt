@@ -6,7 +6,6 @@ import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.Itinerary
 import otaroid.arrivals.widget.domain.model.Leg
 import otaroid.arrivals.widget.domain.model.Place
-import otaroid.arrivals.widget.domain.model.SoonestFirst
 
 /** How close a fix must be to a saved place for the rider to count as "at" it. */
 const val AT_PLACE_METERS = 150.0
@@ -17,7 +16,10 @@ const val TRIP_REACH_METERS = 1_024.0
 /** Only the latest walks count, so a new route to the stop takes over within a week or two. */
 const val WALK_SAMPLES_KEPT = 10
 
-/** Slack between reaching the stop and the bus pulling in. Fixed on purpose: no setting. */
+/**
+ * Slack between reaching the stop and the bus pulling in, until a route has shown enough
+ * arrivals to have a margin of its own — see [marginSeconds]. No setting, on purpose.
+ */
 const val LEAVE_MARGIN_SECONDS = 60
 
 private const val WALK_DETOUR_FACTOR = 1.3
@@ -36,9 +38,11 @@ fun isUsableWalk(seconds: Int): Boolean = seconds in MIN_WALK_SECONDS..MAX_WALK_
 fun List<Int>.plusWalk(seconds: Int): List<Int> = (this + seconds).takeLast(WALK_SAMPLES_KEPT)
 
 /** Median of the timed walks — one coffee stop does not move it — else the estimate. */
-fun walkSeconds(timings: List<Int>, estimate: Int): Int {
-    if (timings.isEmpty()) return estimate
-    val sorted = timings.sorted()
+fun walkSeconds(timings: List<Int>, estimate: Int): Int = timings.medianOrNull() ?: estimate
+
+internal fun List<Int>.medianOrNull(): Int? {
+    if (isEmpty()) return null
+    val sorted = sorted()
     val mid = sorted.size / 2
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
 }
@@ -64,18 +68,26 @@ data class LeavePlan(
 )
 
 /**
- * First bus the rider can still make: one due no sooner than the walk plus
- * [LEAVE_MARGIN_SECONDS]. Null when nothing upcoming is reachable or no times are known.
+ * First bus the rider can still make: one due no sooner than the walk plus its own margin
+ * ([marginFor]). Times are [Arrival.planMinutes], so a bus whose position disagrees with the
+ * gateway is planned by its position. [notBeforeSeconds] is the earliest the rider would leave;
+ * slightly negative keeps the bus whose leave time is this very minute. Null when nothing
+ * upcoming is reachable or no times are known.
  */
-fun leavePlan(arrivals: List<Arrival>, walkSeconds: Int): LeavePlan? {
-    val timed = arrivals.filter { it.waitMinutes != null }.sortedWith(SoonestFirst)
-    val needed = walkSeconds + LEAVE_MARGIN_SECONDS
-    val index = timed.indexOfFirst { it.waitMinutes!! * 60 >= needed }
+fun leavePlan(
+    arrivals: List<Arrival>,
+    walkSeconds: Int,
+    notBeforeSeconds: Int = 0,
+    marginFor: (Arrival) -> Int = { LEAVE_MARGIN_SECONDS },
+): LeavePlan? {
+    val timed = arrivals.filter { it.planMinutes != null }.sortedBy { it.planMinutes }
+    val leaveIn = { bus: Arrival -> bus.planMinutes!! * 60 - walkSeconds - marginFor(bus) }
+    val index = timed.indexOfFirst { leaveIn(it) >= notBeforeSeconds }
     if (index < 0) return null
     val target = timed[index]
     return LeavePlan(
         target = target,
-        leaveInSeconds = target.waitMinutes!! * 60 - needed,
+        leaveInSeconds = leaveIn(target),
         next = timed.getOrNull(index + 1),
     )
 }
@@ -101,11 +113,12 @@ data class TripPlan(
 /**
  * The best itinerary the rider can still make: earliest arrival, and of those the one that
  * lets them leave latest. The leave time comes from the first ride's departure minus the
- * rider's walk ([walkFor], null = trust the planner's) and [LEAVE_MARGIN_SECONDS]; a walk-only
- * itinerary leaves when the planner says.
+ * rider's walk ([walkFor], null = trust the planner's) and the route's margin ([marginFor]); a
+ * walk-only itinerary leaves when the planner says.
  */
 fun List<Itinerary>.bestPlan(
     nowMillis: Long,
+    marginFor: (Itinerary) -> Int = { LEAVE_MARGIN_SECONDS },
     walkFor: (Itinerary) -> Int?,
 ): TripPlan? = mapNotNull { itinerary ->
     val boarding = itinerary.legs.firstOrNull { it.isTransit }
@@ -114,9 +127,9 @@ fun List<Itinerary>.bestPlan(
     val leaveAt = if (boarding == null) {
         itinerary.startMillis
     } else {
-        boarding.startMillis - (walk + LEAVE_MARGIN_SECONDS) * 1_000L
+        boarding.startMillis - (walk + marginFor(itinerary)) * 1_000L
     }
-    // Up to one margin late is still on time — that is what the margin is for — and the alarm
+    // Up to a minute late is still on time — that is what the margin is for — and the alarm
     // set for leave time fires a few seconds after it, so without this the plan it was set for
     // has always just gone.
     TripPlan(itinerary, boarding, walk, leaveAt).takeIf { leaveAt >= nowMillis - LEAVE_MARGIN_SECONDS * 1_000L }

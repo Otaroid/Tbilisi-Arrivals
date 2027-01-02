@@ -42,9 +42,11 @@ import otaroid.arrivals.widget.trips.TripAlerts
 import otaroid.arrivals.widget.ui.theme.BoardColors
 import otaroid.arrivals.widget.ui.main.components.boardListPadding
 import otaroid.arrivals.widget.ui.settings.components.AboutSection
+import otaroid.arrivals.widget.ui.settings.components.AccuracySection
 import otaroid.arrivals.widget.ui.settings.components.SettingsOption
 import otaroid.arrivals.widget.ui.preview.BoardScreenPreview
 import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleAccuracy
 import otaroid.arrivals.widget.ui.settings.components.SettingsSection
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.paletteIn
@@ -83,6 +85,7 @@ fun SettingsScreen(
         ) {
             PlacesSection(state, onAction)
             TripsSection(state, onAction)
+            AccuracySection(state.accuracy)
             RefreshIntervalSection(state.refreshInterval, onAction)
             HeaderClockSection(state.updatedAtDisplay, onAction)
             BoardThemeSection(state.boardTheme, onAction)
@@ -164,7 +167,9 @@ private fun TripsSection(state: SettingsUiState, onAction: (SettingsAction) -> U
         title = "TRIPS",
         caption = "DURING A TRIP'S WINDOW THE APP PLANS IT ON ITS OWN — BEST STOP, BUS OR METRO, " +
             "WITH YOUR OWN WALK TIME — AND ALERTS YOU 5 MIN BEFORE TIME TO LEAVE, THEN AT IT. " +
-            "WALKS ARE TIMED AUTOMATICALLY WHEN LOCATION IS ALLOWED ALL THE TIME.",
+            "IT FOLLOWS THE BUS ITSELF, AND ALERTS YOU AGAIN IF THE TIME MOVES 3 MIN OR MORE. " +
+            "WITH LOCATION ALLOWED ALL THE TIME, WALKS ARE TIMED AUTOMATICALLY AND THE NEXT BUS " +
+            "IS OFFERED IF YOU HAVE NOT LEFT.",
     ) {
         state.trips.forEach { trip ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -363,6 +368,7 @@ private fun GreenSettingsScreenPreview() {
                 refreshInterval = RefreshInterval.HOURLY,
                 boardTheme = BoardTheme.GREEN,
                 updatedAtDisplay = UpdatedAtDisplay.ELAPSED,
+                accuracy = SampleAccuracy,
             ),
             onAction = {},
             onBack = {},

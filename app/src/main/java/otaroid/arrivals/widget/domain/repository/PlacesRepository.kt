@@ -5,8 +5,11 @@ import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.Trip
 
-/** A walk the geofences saw start: the rider left [placeId] at [atMillis] and is heading somewhere. */
-data class Departure(val placeId: String, val atMillis: Long)
+/**
+ * A walk the geofences saw start: the rider left [placeId] at [atMillis] and is heading somewhere.
+ * [isClosed] once they reached a stop — the walk is filed, but that they left still counts.
+ */
+data class Departure(val placeId: String, val atMillis: Long, val isClosed: Boolean = false)
 
 /**
  * A walk OSM's foot router timed over real streets. [stop] is where the stop stood when it was
@@ -26,7 +29,7 @@ interface PlacesRepository {
 
     val trips: Flow<List<Trip>>
 
-    /** The last time the rider was seen leaving a place, kept until a stop fence closes it. */
+    /** The last time the rider was seen leaving a place. */
     val departure: Flow<Departure?>
 
     /** Stops a trip plan boarded at, so their fences can time the walk there too. */
@@ -45,7 +48,7 @@ interface PlacesRepository {
 
     suspend fun removeTrip(tripId: String)
 
-    suspend fun setDeparture(departure: Departure?)
+    suspend fun setDeparture(departure: Departure)
 
     suspend fun watchStop(stopId: String)
 }

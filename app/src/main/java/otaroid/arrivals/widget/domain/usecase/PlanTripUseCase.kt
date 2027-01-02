@@ -1,6 +1,7 @@
 package otaroid.arrivals.widget.domain.usecase
 
 import kotlinx.coroutines.flow.first
+import otaroid.arrivals.widget.domain.LEAVE_MARGIN_SECONDS
 import otaroid.arrivals.widget.domain.TripPlan
 import otaroid.arrivals.widget.domain.bestPlan
 import otaroid.arrivals.widget.domain.distanceTo
@@ -10,9 +11,11 @@ import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.model.Trip
 import otaroid.arrivals.widget.domain.model.boardingLeg
+import otaroid.arrivals.widget.domain.repository.AccuracyRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
 import otaroid.arrivals.widget.domain.repository.TripPlannerRepository
+import otaroid.arrivals.widget.domain.routeAt
 import otaroid.arrivals.widget.domain.walkKey
 import otaroid.arrivals.widget.domain.walkSeconds
 
@@ -33,12 +36,14 @@ data class PlannedTrip(
 /**
  * Asks the TTC planner for the trip and picks the itinerary to take. The planner's own walk
  * to the first stop is replaced by the rider's timed one wherever there is one — that is the
- * whole point of timing it.
+ * whole point of timing it. The margin is the route's own too, once enough of its buses have
+ * been seen arriving.
  */
 class PlanTripUseCase(
     private val placesRepository: PlacesRepository,
     private val stopsRepository: StopsRepository,
     private val planner: TripPlannerRepository,
+    private val accuracy: AccuracyRepository,
 ) {
     /** Failure = the planner could not be reached; success(null) = nothing left to catch. */
     suspend operator fun invoke(trip: Trip, nowMillis: Long): Result<PlannedTrip?> {
@@ -53,7 +58,15 @@ class PlanTripUseCase(
         val stopFor = { itinerary: Itinerary ->
             itinerary.boardingLeg?.let { leg -> stops.nearestTo(leg.from) }
         }
-        val plan = itineraries.bestPlan(nowMillis) { itinerary ->
+        val records = accuracy.records.first()
+        val marginFor = { itinerary: Itinerary ->
+            val ride = itinerary.boardingLeg?.takeIf { it.isRealtime }
+            val stop = stopFor(itinerary)
+            val route = ride?.routeName
+            if (route == null || stop == null) LEAVE_MARGIN_SECONDS
+            else records.routeAt(stop.id, route)?.marginSeconds ?: LEAVE_MARGIN_SECONDS
+        }
+        val plan = itineraries.bestPlan(nowMillis, marginFor) { itinerary ->
             stopFor(itinerary)?.let { stop ->
                 timings[walkKey(from.id, stop.id)]?.takeIf { it.isNotEmpty() }?.let { walkSeconds(it, 0) }
             }

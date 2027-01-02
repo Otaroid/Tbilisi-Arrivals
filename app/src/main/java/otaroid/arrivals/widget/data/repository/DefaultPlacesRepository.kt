@@ -50,7 +50,7 @@ private data class TripEntity(
 private data class RoutedWalkEntity(val seconds: Int, val lat: Double, val lon: Double)
 
 @Serializable
-private data class DepartureEntity(val placeId: String, val at: Long)
+private data class DepartureEntity(val placeId: String, val at: Long, val closed: Boolean = false)
 
 class DefaultPlacesRepository(context: Context) : PlacesRepository {
     private val preferences = context.arrivalsPreferences
@@ -81,7 +81,7 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
     }
 
     override val departure: Flow<Departure?> = read {
-        decodeOrNull<DepartureEntity>(it[DEPARTURE_KEY])?.let { d -> Departure(d.placeId, d.at) }
+        decodeOrNull<DepartureEntity>(it[DEPARTURE_KEY])?.let { d -> Departure(d.placeId, d.at, d.closed) }
     }
 
     override val watchedStopIds: Flow<Set<String>> = read { it.watched().toSet() }
@@ -130,13 +130,9 @@ class DefaultPlacesRepository(context: Context) : PlacesRepository {
         preferences.edit { it.write(TRIPS_KEY, it.trips().filterNot { trip -> trip.id == tripId }) }
     }
 
-    override suspend fun setDeparture(departure: Departure?) {
+    override suspend fun setDeparture(departure: Departure) {
         preferences.edit {
-            if (departure == null) {
-                it.remove(DEPARTURE_KEY)
-            } else {
-                it.write(DEPARTURE_KEY, DepartureEntity(departure.placeId, departure.atMillis))
-            }
+            it.write(DEPARTURE_KEY, departure.run { DepartureEntity(placeId, atMillis, isClosed) })
         }
     }
 

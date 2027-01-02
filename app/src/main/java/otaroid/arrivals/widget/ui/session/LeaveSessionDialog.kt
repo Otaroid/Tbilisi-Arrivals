@@ -15,12 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.session.LeaveSession
 import otaroid.arrivals.widget.ui.format.formatClock
 import otaroid.arrivals.widget.ui.format.formatElapsed
 import otaroid.arrivals.widget.ui.main.components.LedLabel
 import otaroid.arrivals.widget.ui.preview.BoardDialogPreview
 import otaroid.arrivals.widget.ui.preview.PreviewBoard
+import otaroid.arrivals.widget.ui.preview.SampleArrivals
 import otaroid.arrivals.widget.ui.preview.SampleLeaveSession
 import otaroid.arrivals.widget.ui.theme.ArrivalsTheme
 import otaroid.arrivals.widget.ui.theme.BoardColors
@@ -47,7 +49,7 @@ fun LeaveSessionDialog(
         text = {
             Column {
                 Text(session.headline(now), style = ArrivalsTheme.styles.title)
-                session.walkStartedAtMillis?.let {
+                session.walkStartedAtMillis?.takeIf { session.isWalking }?.let {
                     Text(formatElapsed(it, now), style = ArrivalsTheme.styles.arrivalStrong)
                 }
                 Text(
@@ -62,13 +64,15 @@ fun LeaveSessionDialog(
             }
         },
         confirmButton = {
-            if (session.isWalking) {
-                TextButton(onClick = onArrived) { LedLabel("ARRIVED") }
-            } else {
-                TextButton(onClick = onWalk) { LedLabel("START WALK") }
+            when {
+                session.isWaiting -> TextButton(onClick = onCancel) { LedLabel("DONE") }
+                session.isWalking -> TextButton(onClick = onArrived) { LedLabel("ARRIVED") }
+                else -> TextButton(onClick = onWalk) { LedLabel("START WALK") }
             }
         },
-        dismissButton = { TextButton(onClick = onCancel) { LedLabel("CANCEL") } },
+        dismissButton = {
+            if (!session.isWaiting) TextButton(onClick = onCancel) { LedLabel("CANCEL") }
+        },
     )
 }
 
@@ -93,6 +97,23 @@ private fun rememberNow(frozenAt: Long): Long {
 private fun LeaveSessionDialogPreview() {
     PreviewBoard {
         LeaveSessionDialog(SampleLeaveSession, {}, {}, {}, {}, guessMillis = SampleLeaveSession.fetchedAtMillis + 7 * 60_000L)
+    }
+}
+
+/** At the stop, with the bus further out than the gateway says: both times show. */
+@BoardDialogPreview
+@Composable
+private fun WaitingLeaveSessionDialogPreview() {
+    val late = SampleArrivals.first().copy(waitMinutes = 3, positionMinutes = 10)
+    PreviewBoard {
+        LeaveSessionDialog(
+            SampleLeaveSession.copy(
+                arrivals = ArrivalsState.Ready(listOf(late)),
+                walkStartedAtMillis = SampleLeaveSession.fetchedAtMillis,
+                arrivedAtMillis = SampleLeaveSession.fetchedAtMillis,
+            ),
+            {}, {}, {}, {},
+        )
     }
 }
 

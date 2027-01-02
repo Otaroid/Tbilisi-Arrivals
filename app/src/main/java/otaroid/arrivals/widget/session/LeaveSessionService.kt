@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -16,7 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -24,26 +28,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import otaroid.arrivals.widget.R
 import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.byRoute
 import otaroid.arrivals.widget.domain.isUsableWalk
+import otaroid.arrivals.widget.domain.model.Arrival
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.usecase.ArrivalsTarget
+import otaroid.arrivals.widget.domain.usecase.TrackResult
+import otaroid.arrivals.widget.domain.usecase.withPositions
 import otaroid.arrivals.widget.ui.MainActivity
 
 private const val POLL_MILLIS = 30_000L
 private const val PLANNING_LIMIT_MILLIS = 20 * 60_000L
 private const val WALKING_LIMIT_MILLIS = 30 * 60_000L
+private const val WAITING_LIMIT_MILLIS = 20 * 60_000L
+private const val WAKE_LIMIT_MILLIS = PLANNING_LIMIT_MILLIS + WALKING_LIMIT_MILLIS + WAITING_LIMIT_MILLIS
 private const val CHANNEL_ID = "leave"
 private const val NOTIFICATION_ID = 1
 
 /**
  * Runs a [LeaveSession]: polls one stop every 30 s and keeps an ongoing notification on
- * `LEAVE IN N MIN`, then times the walk. A foreground service only because the rider started
+ * `LEAVE IN N MIN`, then times the walk, then sees the bus in. It follows the buses themselves,
+ * not just their predicted times — that is what the leave time is checked against, and seeing
+ * them arrive is what the accuracy score is made of. A foreground service only because the rider started
  * it and is watching it — `specialUse`, since `shortService` is cut off after three minutes.
  */
 class LeaveSessionService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pollJob: Job? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,6 +84,8 @@ class LeaveSessionService : Service() {
         // Within seconds of startForegroundService, before anything slow.
         ServiceCompat.startForeground(this, NOTIFICATION_ID, placeholder(), foregroundType())
         pollJob?.cancel()
+        wakeLock.releaseIfHeld()
+        wakeLock = pollingWakeLock(WAKE_LIMIT_MILLIS)
         pollJob = scope.launch { poll(stopId) }
     }
 
@@ -90,13 +105,44 @@ class LeaveSessionService : Service() {
         while (true) {
             val arrivals = container.loadArrivals(listOf(target), forceRefresh = true).first().arrivals
             val fetchedAt = container.timeProvider.nowMillis()
-            container.leaveSession.update { it?.polled(arrivals, fetchedAt) }
+            val accuracy = container.accuracyRepository.records.first()
+                .filter { it.stopId == stopId }.byRoute().associateBy { it.routeName }
+            // The board first, the buses behind it: positions are more requests, and the rider
+            // should not look at LOADING for them.
+            container.leaveSession.update {
+                it?.polled(arrivals, fetchedAt)?.copy(accuracy = accuracy)?.withRoutesToFollow()
+            }
+            val followed = container.leaveSession.value?.followed ?: return
+            if (arrivals is ArrivalsState.Ready) {
+                val placed = arrivals.arrivals.placed(stopId, followed)
+                container.leaveSession.update { it?.copy(arrivals = ArrivalsState.Ready(placed)) }
+            }
             val session = container.leaveSession.value ?: return
-            val expired = session.walkStartedAtMillis?.let { fetchedAt - it > WALKING_LIMIT_MILLIS }
-                ?: (fetchedAt - session.startedAtMillis > PLANNING_LIMIT_MILLIS)
             // A walk nobody stopped is not a timing worth keeping, so it is dropped here.
-            if (expired) return finish()
+            if (session.isOver(fetchedAt)) return finish()
             delay(POLL_MILLIS)
+        }
+    }
+
+    /** The board with every followed route's buses found on the road and timed by position. */
+    private suspend fun List<Arrival>.placed(stopId: String, routes: List<String>): List<Arrival> {
+        val results = coroutineScope {
+            routes.map { route -> async { route to Graph.current.trackBuses(stopId, route, fetched = this@placed) } }
+                .awaitAll()
+        }
+        return results.fold(this) { board, (route, result) ->
+            if (result is TrackResult.Buses) board.withPositions(route, result.buses) else board
+        }
+    }
+
+    /** Out of time for its stage, or — at the stop — one of the followed buses has come. */
+    private suspend fun LeaveSession.isOver(nowMillis: Long): Boolean {
+        val arrivedAt = arrivedAtMillis
+        return when {
+            arrivedAt != null -> nowMillis - arrivedAt > WAITING_LIMIT_MILLIS || followed.isEmpty() ||
+                followed.any { (Graph.current.busObserver.lastArrivalAt(stopId, it) ?: 0L) > arrivedAt }
+            walkStartedAtMillis != null -> nowMillis - walkStartedAtMillis > WALKING_LIMIT_MILLIS
+            else -> nowMillis - startedAtMillis > PLANNING_LIMIT_MILLIS
         }
     }
 
@@ -107,25 +153,29 @@ class LeaveSessionService : Service() {
         val startedAt = session?.walkStartedAtMillis
         if (place != null && startedAt != null) {
             val seconds = ((container.timeProvider.nowMillis() - startedAt) / 1_000).toInt()
-            // The service is about to stop, so the write rides on the app's scope.
+            // The rider may cancel the next moment, so the write rides on the app's scope.
             if (isUsableWalk(seconds)) {
                 container.applicationScope.launch {
                     container.placesRepository.recordWalk(place.id, session.stopId, seconds)
                 }
             }
         }
-        finish()
+        // With no live bus to follow there is nothing left to see: the timetable is all there is.
+        if (session == null || session.followed.isEmpty()) return finish()
+        container.leaveSession.update { it?.copy(arrivedAtMillis = container.timeProvider.nowMillis()) }
     }
 
     private fun finish() {
         Graph.current.leaveSession.value = null
         pollJob?.cancel()
+        wakeLock.releaseIfHeld()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         scope.cancel()
+        wakeLock.releaseIfHeld()
         Graph.current.leaveSession.value = null
         super.onDestroy()
     }
@@ -139,10 +189,10 @@ class LeaveSessionService : Service() {
         if (session.isWalking) {
             builder.setWhen(session.walkStartedAtMillis!!).setUsesChronometer(true).setShowWhen(true)
             builder.addAction(0, "ARRIVED", serviceIntent(ACTION_ARRIVED))
-        } else {
+        } else if (!session.isWaiting) {
             builder.addAction(0, "START WALK", serviceIntent(ACTION_WALK))
         }
-        builder.addAction(0, "CANCEL", serviceIntent(ACTION_CANCEL))
+        builder.addAction(0, if (session.isWaiting) "DONE" else "CANCEL", serviceIntent(ACTION_CANCEL))
         @Suppress("MissingPermission") // checked by areNotificationsEnabled above
         NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, builder.build())
     }

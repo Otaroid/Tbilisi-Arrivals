@@ -2,6 +2,7 @@ package otaroid.arrivals.widget.trips
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,19 +18,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import otaroid.arrivals.widget.R
+import otaroid.arrivals.widget.data.location.LocationPermissions
 import otaroid.arrivals.widget.di.Graph
+import otaroid.arrivals.widget.domain.DEPARTURE_HOLD_MILLIS
+import otaroid.arrivals.widget.domain.WARN_MILLIS
 import otaroid.arrivals.widget.domain.model.Trip
 import otaroid.arrivals.widget.domain.model.routeSummary
 import otaroid.arrivals.widget.domain.model.windowAtOrAfter
+import otaroid.arrivals.widget.domain.repository.Departure
 import otaroid.arrivals.widget.domain.usecase.PlannedTrip
 import otaroid.arrivals.widget.ui.MainActivity
 import otaroid.arrivals.widget.ui.format.formatClock
 
 /** How long before a window opens the first check runs, so a leave time at its very start is caught. */
-private const val LEAD_MILLIS = 15 * 60_000L
-
-/** The heads-up comes this long before leave time, then again at it. */
-private const val WARN_MILLIS = 5 * 60_000L
+internal const val LEAD_MILLIS = 15 * 60_000L
 
 /** A check that could not plan tries again this much later, while the window lasts. */
 private const val RETRY_MILLIS = 5 * 60_000L
@@ -48,7 +50,11 @@ private const val EXTRA_TRIP_ID = "tripId"
  * The scheduled side of "when to leave". Nothing runs between windows: one exact alarm per trip
  * sits [LEAD_MILLIS] before its next window. Inside the window each check replans with fresh
  * realtime data and sets the next alarm itself — at five minutes to leave, then at leave time —
- * so the rider is told twice and each time from a plan seconds old.
+ * so the rider is told twice and each time from a plan seconds old. A rider who is not seen
+ * leaving is then offered the next way there, until the window ends.
+ *
+ * For a trip that starts with a bus, [TripWatchService] takes the window over and follows the bus
+ * itself; the checks here are what runs when it cannot.
  */
 object TripAlerts {
 
@@ -72,11 +78,10 @@ object TripAlerts {
         val windowEnd = if (manual) now + MANUAL_WINDOW_MILLIS else window!!.endMillis
         // A safety net: if this check dies mid-flight (timeout, no network) the chain still goes on.
         // Every outcome below replaces it with the alarm it actually wants.
-        if (!manual) setAlarm(context, trip, now + RETRY_MILLIS)
+        if (!manual) armRetry(context, trip, now)
 
         // Seen leaving already: the rider needs no more telling for this window.
-        val departure = container.placesRepository.departure.first()
-        if (!manual && departure?.placeId == trip.fromPlaceId && departure.atMillis >= windowStart - LEAD_MILLIS) {
+        if (!manual && departureFor(trip, windowStart) != null) {
             NotificationManagerCompat.from(context).cancel(trip.notificationId)
             return scheduleWindow(context, trip, windowEnd)
         }
@@ -96,7 +101,14 @@ object TripAlerts {
             !manual && leaveAt > windowEnd -> scheduleWindow(context, trip, windowEnd)
             leaveIn <= 60_000L -> {
                 notify(context, trip, "LEAVE NOW · ${planned.summary}", planned.detail(), alert = true)
-                scheduleWindow(context, trip, windowEnd)
+                // Still here in a few minutes means the next one. Only when leaving can be seen:
+                // without the fences a rider already on the bus would be told to leave again.
+                val nextLook = now + DEPARTURE_HOLD_MILLIS
+                if (!manual && nextLook < windowEnd && LocationPermissions.hasBackground(context)) {
+                    setAlarm(context, trip, nextLook)
+                } else {
+                    scheduleWindow(context, trip, windowEnd)
+                }
             }
             leaveIn <= WARN_MILLIS + 30_000L -> {
                 notify(context, trip, "LEAVE IN ${(leaveIn + 30_000) / 60_000} MIN · ${planned.summary}", planned.detail(), alert = true)
@@ -113,8 +125,17 @@ object TripAlerts {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
+    /** The rider leaving for [trip] in the window that starts at [windowStartMillis], if seen. */
+    internal suspend fun departureFor(trip: Trip, windowStartMillis: Long): Departure? =
+        Graph.current.placesRepository.departure.first()
+            ?.takeIf { it.placeId == trip.fromPlaceId && it.atMillis >= windowStartMillis - LEAD_MILLIS }
+
+    /** The safety net under a check or a watch: unless something replaces it, look again soon. */
+    internal fun armRetry(context: Context, trip: Trip, nowMillis: Long) =
+        setAlarm(context, trip, nowMillis + RETRY_MILLIS)
+
     /** Arms the first check of the next window that has not ended by [afterMillis]. */
-    private fun scheduleWindow(context: Context, trip: Trip, afterMillis: Long) {
+    internal fun scheduleWindow(context: Context, trip: Trip, afterMillis: Long) {
         val window = trip.windowAtOrAfter(afterMillis + 1) ?: return cancelAlarm(context, trip)
         setAlarm(context, trip, maxOf(window.startMillis - LEAD_MILLIS, Graph.current.timeProvider.nowMillis()))
     }
@@ -141,28 +162,57 @@ object TripAlerts {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** A sound, on top of the watch's ongoing line. */
+    internal fun alert(context: Context, trip: Trip, title: String, text: String) =
+        notify(context, trip, title, text, alert = true)
+
+    internal fun cancelAlert(context: Context, trip: Trip) =
+        NotificationManagerCompat.from(context).cancel(trip.notificationId)
+
+    /** The watch's ongoing line has an id of its own, so an alert lands beside it, not over it. */
+    internal fun liveId(tripId: String): Int = "live:$tripId".hashCode()
+
+    internal fun showLive(context: Context, trip: Trip, title: String, text: String) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        @Suppress("MissingPermission") // checked by areNotificationsEnabled above
+        NotificationManagerCompat.from(context).notify(liveId(trip.id), liveNotification(context, title, text))
+    }
+
+    internal fun liveNotification(context: Context, title: String, text: String): Notification {
+        ensureChannels(context)
+        return builder(context, INFO_CHANNEL, title, text)
+            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+    }
+
     private fun notify(context: Context, trip: Trip, title: String, text: String, alert: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
         ensureChannels(context)
-        val notification = NotificationCompat.Builder(context, if (alert) ALERT_CHANNEL else INFO_CHANNEL)
+        val notification = builder(context, if (alert) ALERT_CHANNEL else INFO_CHANNEL, title, text)
+            .setCategory(if (alert) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
+            .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(trip.notificationId, notification)
+    }
+
+    private fun builder(context: Context, channel: String, title: String, text: String) =
+        NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_bus_pin)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setCategory(if (alert) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
-            .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
-            .setAutoCancel(true)
             .setContentIntent(
                 PendingIntent.getActivity(
                     context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
-            .build()
-        NotificationManagerCompat.from(context).notify(trip.notificationId, notification)
-    }
 
     private fun ensureChannels(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
@@ -191,11 +241,13 @@ object TripAlerts {
         intent.takeIf { it.action == ACTION_CHECK }?.getStringExtra(EXTRA_TRIP_ID)
 }
 
-/** An alarm went off for a trip: plan it, within the broadcast's own time. */
+/** An alarm went off for a trip: have it watched, or plan it within the broadcast's own time. */
 class TripAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val tripId = TripAlerts.checkIntentTripId(intent) ?: return
         Graph.init(context)
+        // Straight away: an alarm's leave to start a service lasts only seconds.
+        if (TripWatchService.takeOver(context, tripId)) return
         val pending = goAsync()
         Graph.current.applicationScope.launch {
             try {

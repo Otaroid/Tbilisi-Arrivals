@@ -88,10 +88,11 @@ object WalkGeofences {
                 repository.setDeparture(Departure(it.removePrefix(PLACE_PREFIX), at))
             }
             Geofence.GEOFENCE_TRANSITION_ENTER -> {
-                val departure = repository.departure.first() ?: return
+                val departure = repository.departure.first()?.takeIf { !it.isClosed } ?: return
                 val stopId = ids.firstOrNull { it.startsWith(STOP_PREFIX) }?.removePrefix(STOP_PREFIX) ?: return
-                // One walk per departure: whichever stop comes first closes it.
-                repository.setDeparture(null)
+                // One walk per departure: whichever stop comes first closes it. Closed, not
+                // forgotten — a trip's alerts still have to know the rider has gone.
+                repository.setDeparture(departure.copy(isClosed = true))
                 val elapsed = at - departure.atMillis
                 if (elapsed !in 0..MAX_WALK_MILLIS) return
                 val place = repository.places.first().firstOrNull { it.id == departure.placeId } ?: return

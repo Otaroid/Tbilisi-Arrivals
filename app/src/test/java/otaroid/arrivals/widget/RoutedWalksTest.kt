@@ -164,7 +164,7 @@ class RoutedWalksTest {
         }
         override suspend fun addTrip(trip: Trip) = Unit
         override suspend fun removeTrip(tripId: String) = Unit
-        override suspend fun setDeparture(departure: Departure?) = Unit
+        override suspend fun setDeparture(departure: Departure) = Unit
         override suspend fun watchStop(stopId: String) = Unit
     }
 

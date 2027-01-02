@@ -28,6 +28,8 @@ import kotlinx.coroutines.delay
 import otaroid.arrivals.widget.domain.model.ApproachingBus
 import otaroid.arrivals.widget.domain.usecase.TrackResult
 import otaroid.arrivals.widget.ui.format.busRowLabel
+import otaroid.arrivals.widget.ui.format.detailLabel
+import otaroid.arrivals.widget.ui.format.scoreLabel
 import otaroid.arrivals.widget.ui.main.components.BoardBar
 import otaroid.arrivals.widget.ui.map.AttributionLine
 import otaroid.arrivals.widget.ui.preview.BoardScreenPreview
@@ -96,6 +98,14 @@ fun TrackScreen(state: TrackUiState, onBack: () -> Unit) {
                     TrackResult.Offline -> InfoLine("NO DATA")
                 }
                 if (state.isStale) Text("STALE", style = ArrivalsTheme.styles.caption)
+                state.accuracy?.let { accuracy ->
+                    Text(
+                        listOf("ACCURACY ${accuracy.scoreLabel()}", accuracy.detailLabel())
+                            .filter { it.isNotEmpty() }.joinToString(" · "),
+                        style = ArrivalsTheme.styles.caption,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
     }

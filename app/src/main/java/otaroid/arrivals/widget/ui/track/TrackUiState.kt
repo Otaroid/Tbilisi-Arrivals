@@ -1,5 +1,6 @@
 package otaroid.arrivals.widget.ui.track
 
+import otaroid.arrivals.widget.domain.model.RouteAccuracy
 import otaroid.arrivals.widget.domain.usecase.TrackResult
 
 /**
@@ -12,4 +13,6 @@ data class TrackUiState(
     val routeName: String,
     val result: TrackResult? = null,
     val isStale: Boolean = false,
+    /** How this route's times have held up at this stop; null before any bus was measured. */
+    val accuracy: RouteAccuracy? = null,
 )

@@ -5,16 +5,19 @@ import kotlinx.coroutines.flow.toList
 import otaroid.arrivals.widget.core.TimeProvider
 import otaroid.arrivals.widget.domain.distanceTo
 import otaroid.arrivals.widget.domain.leavePlan
+import otaroid.arrivals.widget.domain.marginSeconds
 import otaroid.arrivals.widget.domain.model.ArrivalsState
 import otaroid.arrivals.widget.domain.model.Coordinates
 import otaroid.arrivals.widget.domain.model.FavoriteStop
 import otaroid.arrivals.widget.domain.model.LeaveAt
 import otaroid.arrivals.widget.domain.model.StopBoard
 import otaroid.arrivals.widget.domain.model.WidgetSnapshot
+import otaroid.arrivals.widget.domain.repository.AccuracyRepository
 import otaroid.arrivals.widget.domain.repository.FavoritesRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.StopsRepository
+import otaroid.arrivals.widget.domain.routeAt
 
 /**
  * Builds the single snapshot the widget renders: pick which favorites to show, fetch
@@ -27,6 +30,7 @@ class BuildWidgetSnapshotUseCase(
     private val loadArrivals: LoadArrivalsUseCase,
     private val placesRepository: PlacesRepository,
     private val resolveWalk: ResolveWalkUseCase,
+    private val accuracy: AccuracyRepository,
     private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(): WidgetSnapshot {
@@ -45,7 +49,10 @@ class BuildWidgetSnapshotUseCase(
     private suspend fun leaveAt(board: StopBoard, fix: Coordinates?, now: Long): LeaveAt? {
         val arrivals = (board.arrivals as? ArrivalsState.Ready)?.arrivals ?: return null
         val walk = resolveWalk(fix, board.stopId)?.takeIf { it.place != null } ?: return null
-        val plan = leavePlan(arrivals, walk.seconds) ?: return null
+        val records = accuracy.records.first()
+        val plan = leavePlan(arrivals, walk.seconds) { bus ->
+            marginSeconds(bus, records.routeAt(board.stopId, bus.routeName))
+        } ?: return null
         return LeaveAt(now + plan.leaveInSeconds * 1_000L, plan.target.routeName, plan.target.isRealtime)
     }
 

@@ -19,6 +19,7 @@ import otaroid.arrivals.widget.data.remote.KtorOsmApi
 import otaroid.arrivals.widget.data.remote.OsmApi
 import otaroid.arrivals.widget.data.remote.createOsmHttpClient
 import otaroid.arrivals.widget.data.remote.createTtcHttpClient
+import otaroid.arrivals.widget.data.repository.DefaultAccuracyRepository
 import otaroid.arrivals.widget.data.repository.DefaultArrivalsRepository
 import otaroid.arrivals.widget.data.repository.DefaultFavoritesRepository
 import otaroid.arrivals.widget.data.repository.DefaultPlacesRepository
@@ -32,6 +33,7 @@ import otaroid.arrivals.widget.domain.model.Stop
 import otaroid.arrivals.widget.domain.usecase.PlanTripUseCase
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSelectionRepository
 import otaroid.arrivals.widget.data.repository.DefaultWidgetSnapshotRepository
+import otaroid.arrivals.widget.domain.repository.AccuracyRepository
 import otaroid.arrivals.widget.domain.repository.ArrivalsRepository
 import otaroid.arrivals.widget.domain.repository.AssistantRepository
 import otaroid.arrivals.widget.domain.repository.BusTrackerRepository
@@ -51,6 +53,7 @@ import otaroid.arrivals.widget.domain.usecase.LoadNearbyStopsUseCase
 import otaroid.arrivals.widget.domain.usecase.RenameFavoriteUseCase
 import otaroid.arrivals.widget.domain.usecase.RefreshRoutedWalksUseCase
 import otaroid.arrivals.widget.domain.usecase.ResolveWalkUseCase
+import otaroid.arrivals.widget.domain.usecase.BusObserver
 import otaroid.arrivals.widget.domain.usecase.TrackBusesUseCase
 import otaroid.arrivals.widget.domain.usecase.SecondOpinionUseCase
 import otaroid.arrivals.widget.domain.usecase.SummarizeBoardUseCase
@@ -91,6 +94,10 @@ interface AppContainer {
     val busTracker: BusTrackerRepository
 
     val trackBuses: TrackBusesUseCase
+
+    /** How predictions have turned out, and the watcher that finds out. */
+    val accuracyRepository: AccuracyRepository
+    val busObserver: BusObserver
 
     /** Fills in OSM-routed walks. App scope only — never the widget worker or alarms. */
     val refreshRoutedWalks: RefreshRoutedWalksUseCase
@@ -157,7 +164,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val tripPlanner by lazy { DefaultTripPlannerRepository(api) }
 
     override val planTrip: PlanTripUseCase by lazy {
-        PlanTripUseCase(placesRepository, stopsRepository, tripPlanner)
+        PlanTripUseCase(placesRepository, stopsRepository, tripPlanner, accuracyRepository)
     }
 
     override val assistant: AssistantRepository by lazy { GeminiNanoAssistant(applicationScope) }
@@ -194,7 +201,13 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val busTracker: BusTrackerRepository by lazy { DefaultBusTrackerRepository(api) }
 
-    override val trackBuses: TrackBusesUseCase by lazy { TrackBusesUseCase(busTracker, arrivalsRepository) }
+    override val accuracyRepository: AccuracyRepository by lazy { DefaultAccuracyRepository(context) }
+
+    override val busObserver: BusObserver by lazy { BusObserver(accuracyRepository) }
+
+    override val trackBuses: TrackBusesUseCase by lazy {
+        TrackBusesUseCase(busTracker, arrivalsRepository, busObserver, timeProvider)
+    }
 
     override val refreshRoutedWalks: RefreshRoutedWalksUseCase by lazy {
         RefreshRoutedWalksUseCase(placesRepository, favoritesRepository, stopsRepository, OsmWalkRouterRepository(osmApi))
@@ -246,6 +259,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             loadArrivals = loadArrivals,
             placesRepository = placesRepository,
             resolveWalk = resolveWalk,
+            accuracy = accuracyRepository,
             timeProvider = timeProvider,
         )
     }

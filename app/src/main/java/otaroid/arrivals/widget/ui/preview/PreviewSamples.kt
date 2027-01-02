@@ -254,11 +254,25 @@ internal val SampleTrackedRoute: otaroid.arrivals.widget.domain.model.TrackedRou
     )
 }
 
-/** The next three, nearest first; the third has no matched minutes. */
+/** The next three, nearest first; the second is further off than its minutes say, the third has none. */
 internal val SampleApproachingBuses = listOf(
     otaroid.arrivals.widget.domain.model.ApproachingBus("1:3864", SampleStop.coordinates, 1, 180, 1),
-    otaroid.arrivals.widget.domain.model.ApproachingBus("1:3871", SampleStop.coordinates, 4, 1_240, 6),
+    otaroid.arrivals.widget.domain.model.ApproachingBus("1:3871", SampleStop.coordinates, 4, 1_240, 3, positionMinutes = 10),
     otaroid.arrivals.widget.domain.model.ApproachingBus("1:3902", SampleStop.coordinates, 9, 3_050, null),
+)
+
+/** A route with a score, and one still learning. */
+internal val SampleAccuracy = listOf(
+    otaroid.arrivals.widget.domain.model.RouteAccuracy(
+        stopId = SampleStop.id, stopName = SampleStop.name, routeName = "301",
+        readings = 320, onTime = 237, arrivals = 29, ghosts = 2,
+        usualLateSeconds = 115, marginSeconds = 75, positionMarginSeconds = 60, metersPerMinute = 260,
+    ),
+    otaroid.arrivals.widget.domain.model.RouteAccuracy(
+        stopId = LibertySquare.id, stopName = LibertySquare.name, routeName = "306",
+        readings = 41, onTime = 30, arrivals = 4, ghosts = 0,
+        usualLateSeconds = 50, marginSeconds = null, positionMarginSeconds = null, metersPerMinute = 240,
+    ),
 )
 
 internal val SampleTrackState = otaroid.arrivals.widget.ui.track.TrackUiState(
@@ -266,4 +280,5 @@ internal val SampleTrackState = otaroid.arrivals.widget.ui.track.TrackUiState(
     stopName = SampleStop.name,
     routeName = "301",
     result = otaroid.arrivals.widget.domain.usecase.TrackResult.Buses(SampleTrackedRoute, SampleApproachingBuses),
+    accuracy = SampleAccuracy.first(),
 )

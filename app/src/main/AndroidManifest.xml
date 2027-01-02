@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Keeps the 30 s polls of a GO or a trip's window on time with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Trip alerts: one alarm per commute window, re-armed after a reboot. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -76,6 +78,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Rider-started countdown to leave for a bus, then a walk stopwatch" />
+        </service>
+
+        <!-- specialUse: follows one bus through a commute window the rider set up, up to about an hour. -->
+        <service
+            android:name=".trips.TripWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Follows the rider's bus during a commute window they scheduled, to say when to leave" />
         </service>
     </application>
 

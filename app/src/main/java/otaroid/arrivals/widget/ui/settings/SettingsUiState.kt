@@ -2,6 +2,7 @@ package otaroid.arrivals.widget.ui.settings
 
 import otaroid.arrivals.widget.domain.model.BoardTheme
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.model.RouteAccuracy
 import otaroid.arrivals.widget.domain.model.UpdatedAtDisplay
 
 /**
@@ -20,6 +21,8 @@ data class SettingsUiState(
     val trips: List<TripUi> = emptyList(),
     /** Non-null while the trip editor is open. */
     val tripDraft: TripDraft? = null,
+    /** What has been measured of each route at each stop, best-known first. */
+    val accuracy: List<RouteAccuracy> = emptyList(),
 )
 
 /** `HOME → WORK` over `MON TUE WED THU FRI · 08:00–08:45`. */

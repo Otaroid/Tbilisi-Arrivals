@@ -25,4 +25,6 @@ data class ApproachingBus(
     val stopsAway: Int,
     val metersAway: Int,
     val waitMinutes: Int? = null,
+    /** Minutes worked out from [metersAway] and the route's measured pace, once there is one. */
+    val positionMinutes: Int? = null,
 )

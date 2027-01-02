@@ -41,6 +41,16 @@ fun formatElapsed(sinceMillis: Long, nowMillis: Long): String {
 fun Arrival.dueClockLabel(fetchedAtMillis: Long): String =
     waitMinutes?.let { formatClock(fetchedAtMillis + it * 60_000L) } ?: "--"
 
+/**
+ * A wait a leave time is built on: `8 MIN`, `8 MIN SCHED`, or — when the bus's position says
+ * otherwise than the gateway — `~10 MIN (TTC 3)`, so the rider sees both.
+ */
+fun Arrival.planLabel(): String = when {
+    isDisputed -> "~$planMinutes MIN (TTC $waitMinutes)"
+    isRealtime -> "$waitMinutes MIN"
+    else -> "$waitMinutes MIN SCHED"
+}
+
 /** The countdown cell: `DUE`, `N MIN`, or `--` when no time is known. */
 fun Arrival.waitLabel(): String = when (val minutes = waitMinutes) {
     null -> "--"

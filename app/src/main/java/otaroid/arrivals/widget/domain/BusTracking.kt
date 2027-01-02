@@ -81,6 +81,19 @@ fun approachingBuses(
 }
 
 /**
+ * The vehicles that are on a pattern calling at [stopId] but have no call there left: they have
+ * gone by. A vehicle that cannot be placed is in neither this nor [approachingBuses].
+ */
+fun passedVehicles(route: TrackedRoute, positions: List<VehiclePosition>, stopId: String): Set<String> {
+    val patterns = route.patterns.associateBy { it.suffix }
+    return positions.filter { position ->
+        val stops = patterns[position.patternSuffix]?.stops.orEmpty()
+        val next = stops.indexOfFirst { it.id == position.nextStopId }
+        next >= 0 && (next until stops.size).none { stops[it].id == stopId }
+    }.mapTo(HashSet()) { it.vehicleId }
+}
+
+/**
  * Distances along one pattern's path. Each stop is placed no earlier than the stop before it, so a
  * path that loops back past a stop — a circular route — puts each call on its own pass.
  */

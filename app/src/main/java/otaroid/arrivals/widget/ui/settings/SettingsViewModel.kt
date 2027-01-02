@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.first
 import otaroid.arrivals.widget.domain.model.Place
 import otaroid.arrivals.widget.domain.model.Trip
 import otaroid.arrivals.widget.domain.model.RefreshInterval
+import otaroid.arrivals.widget.domain.byRoute
+import otaroid.arrivals.widget.domain.repository.AccuracyRepository
 import otaroid.arrivals.widget.domain.repository.LocationRepository
 import otaroid.arrivals.widget.domain.repository.PlacesRepository
 import otaroid.arrivals.widget.domain.repository.SettingsRepository
@@ -35,6 +37,7 @@ class SettingsViewModel(
     private val applicationScope: CoroutineScope,
     private val placesRepository: PlacesRepository,
     private val locationRepository: LocationRepository,
+    accuracy: AccuracyRepository,
     private val checkTripNow: (String) -> Unit,
 ) : ViewModel() {
 
@@ -70,6 +73,8 @@ class SettingsViewModel(
             },
         )
     }
+        // combine() takes five flows by type; the sixth joins what they made.
+        .combine(accuracy.records) { state, records -> state.copy(accuracy = records.byRoute()) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS),
@@ -188,6 +193,7 @@ class SettingsViewModel(
                     applicationScope = container.applicationScope,
                     placesRepository = container.placesRepository,
                     locationRepository = container.locationRepository,
+                    accuracy = container.accuracyRepository,
                     checkTripNow = container::checkTripNow,
                 )
             }

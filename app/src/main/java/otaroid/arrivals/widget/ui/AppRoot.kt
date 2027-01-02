@@ -66,10 +66,11 @@ private fun LeaveSessionOverlay() {
     var hiddenSession by rememberSaveable { mutableStateOf<Long?>(null) }
     val current = session?.takeIf { it.startedAtMillis != hiddenSession } ?: return
     // Asked from here, while the dialog is up: AICore refuses an app in the background, so the
-    // service polling behind the notification could never ask for itself. One ask per poll.
+    // service polling behind the notification could never ask for itself. One ask per poll, and
+    // none for a bus timed by its position: that beats a guess, and three times is two too many.
     val guess by produceState<Long?>(null, current.startedAtMillis, current.fetchedAtMillis) {
         val container = Graph.current
-        value = current.trackedBus?.let { bus ->
+        value = current.trackedBus?.takeIf { it.positionMinutes == null }?.let { bus ->
             container.secondOpinion(bus, current.trailOf(bus), container.timeProvider.nowMillis())
         }
     }

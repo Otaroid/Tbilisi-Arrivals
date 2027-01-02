@@ -1,12 +1,34 @@
 package otaroid.arrivals.widget.domain.model
 
+import kotlin.math.abs
+
+/** The gateway and the bus's position may differ by this much and still be telling the same story. */
+const val AGREE_MINUTES = 2
+
+/**
+ * The time to plan from: the gateway's, unless the bus's own position puts it more than
+ * [AGREE_MINUTES] away — a bus 2 km out is not three minutes off, whatever the board says.
+ */
+fun settledMinutes(gateway: Int?, position: Int?): Int? = when {
+    gateway == null -> position
+    position == null || abs(position - gateway) <= AGREE_MINUTES -> gateway
+    else -> position
+}
+
 data class Arrival(
     val routeName: String,
     val headsign: String,
     val isRealtime: Boolean,
     /** Minutes until arrival, or null when neither a realtime nor a scheduled time is known. */
     val waitMinutes: Int?,
-)
+    /** Minutes by where the bus is, when it is being followed and could be matched to this arrival. */
+    val positionMinutes: Int? = null,
+) {
+    /** What leave times are worked out from; [waitMinutes] stays the gateway's own word. */
+    val planMinutes: Int? get() = settledMinutes(waitMinutes, positionMinutes)
+
+    val isDisputed: Boolean get() = planMinutes != waitMinutes
+}
 
 /** Unknown wait times sink to the bottom of a board. */
 val SoonestFirst: Comparator<Arrival> = compareBy { it.waitMinutes ?: Int.MAX_VALUE }
